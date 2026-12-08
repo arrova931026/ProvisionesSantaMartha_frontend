@@ -52,16 +52,20 @@
   .btn-sh-outline { background:var(--blanco); color:var(--azul-principal); border:1px solid var(--azul-principal); border-radius:50px; padding:7px 16px; font-size:0.82rem; font-weight:600; cursor:pointer; transition:background 0.2s; text-decoration:none; display:inline-flex; align-items:center; gap:6px; }
   .btn-sh-outline:hover { background:var(--azul-suave); }
   .btn-nuevo-contrato {
-    display:inline-flex; align-items:center; gap:6px; margin-top:10px;
-    background:rgba(255,255,255,0.14);
-    color:var(--blanco); font-weight:600; font-size:0.8rem;
-    padding:7px 18px; border-radius:50px; text-decoration:none;
-    border:1px solid rgba(255,255,255,0.45);
-    backdrop-filter:blur(2px);
-    transition:background 0.2s, border-color 0.2s;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    min-height:42px; padding:9px 18px; border-radius:50px; text-decoration:none;
+    background:#f47713; color:#fff; border:1px solid rgba(255,255,255,0.35);
+    font-size:0.82rem; font-weight:700;
+    box-shadow:0 4px 12px rgba(119,49,0,0.22);
+    transition:background 0.2s, transform 0.2s, box-shadow 0.2s;
   }
-  .btn-nuevo-contrato:hover { background:rgba(255,255,255,0.24); border-color:rgba(255,255,255,0.7); color:var(--blanco); }
-  .btn-nuevo-contrato i { font-size:0.85rem; }
+  .btn-nuevo-contrato:hover { background:#df5e08; color:#fff; transform:translateY(-1px); box-shadow:0 6px 16px rgba(119,49,0,0.3); }
+  .btn-nuevo-contrato i { font-size:1rem; }
+  .contrato-acciones { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  .btn-ver-contratos { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:9px 16px; border:1px solid rgba(255,255,255,0.45); border-radius:50px; background:rgba(255,255,255,0.12); color:#fff; font-size:0.82rem; font-weight:600; text-decoration:none; backdrop-filter:blur(8px); transition:transform 0.2s,background 0.2s,border-color 0.2s; }
+  .btn-ver-contratos:hover { background:rgba(255,255,255,0.22); border-color:rgba(255,255,255,0.72); color:#fff; transform:translateY(-1px); }
+  .btn-ver-contratos i { font-size:0.95rem; }
+  .btn-ver-contratos:focus-visible,.btn-nuevo-contrato:focus-visible { outline:3px solid #fff; outline-offset:3px; }
   .form-label-sh { font-size:0.8rem; font-weight:600; color:var(--gris-texto); margin-bottom:4px; display:block; }
   .form-control-sh { width:100%; border:1px solid var(--gris-borde); border-radius:8px; padding:10px 14px; font-size:0.9rem; background:var(--blanco); transition:border-color 0.2s,box-shadow 0.2s; }
   .form-control-sh:focus { outline:none; border-color:var(--azul-principal); box-shadow:0 0 0 3px rgba(58,143,196,0.15); }
@@ -295,35 +299,52 @@
     @if (contrato()) {
       <div class="contrato-hero">
         <div class="ch-icon"><i class="bi bi-file-earmark-check"></i></div>
-        <div class="ch-info">
-          <div class="ch-label">Número de Contrato</div>
-          <div class="ch-numero">{{ contrato()!.numeroContrato }}</div>
-          <div class="ch-plan">
-            @if (contrato()!.planNombre) {
-              {{ contrato()!.planNombre }} —
-            } @else {
-              <span style="font-style:italic;opacity:0.75;">Todavía no hay un plan funerario activo</span>
-            }
-            @if (contrato()!.mensualidadPactada) {
-              ${{ contrato()!.mensualidadPactada | number:'1.2-2' }} / {{ etiquetaFrecuenciaPago(contrato()!.frecuenciaPago) }}
+        @if (contratosActivos().length > 1) {
+          <div class="ch-info">
+            <div class="ch-label">Mis contratos</div>
+            <div class="ch-numero">Actualmente se tiene {{ contratosActivos().length }} contratos activos</div>
+            <div class="contrato-acciones">
+              <a routerLink="/portal/plan-funerario" class="btn-ver-contratos">
+                <i class="bi bi-files"></i> Ver contratos activos <i class="bi bi-arrow-right"></i>
+              </a>
+              @if (puedeCrearNuevoContrato()) {
+                <a routerLink="/portal/crear-contrato" class="btn-nuevo-contrato">
+                  <i class="bi bi-plus-circle-fill"></i> Crear nuevo contrato
+                </a>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="ch-info">
+            <div class="ch-label">Número de Contrato</div>
+            <div class="ch-numero">{{ contrato()!.numeroContrato }}</div>
+            <div class="ch-plan">
+              @if (contrato()!.planNombre) {
+                {{ contrato()!.planNombre }} —
+              } @else {
+                <span style="font-style:italic;opacity:0.75;">Todavía no hay un plan funerario activo</span>
+              }
+              @if (contrato()!.mensualidadPactada) {
+                ${{ contrato()!.mensualidadPactada | number:'1.2-2' }} / {{ etiquetaFrecuenciaPago(contrato()!.frecuenciaPago) }}
+              }
+            </div>
+            <a routerLink="/portal/plan-funerario"
+               style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.9);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;">
+              <i class="bi bi-eye"></i>Ver mi plan funerario
+            </a>
+            @if (puedeCrearNuevoContrato()) {
+              <div>
+                <a routerLink="/portal/crear-contrato" class="btn-nuevo-contrato">
+                  <i class="bi bi-plus-circle-fill"></i> Crear nuevo contrato
+                </a>
+              </div>
             }
           </div>
-          <a routerLink="/portal/plan-funerario"
-             style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.9);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;">
-            <i class="bi bi-eye"></i>Ver mi plan funerario
-          </a>
-          @if (puedeCrearNuevoContrato()) {
-            <div>
-              <a routerLink="/portal/crear-contrato" class="btn-nuevo-contrato">
-                <i class="bi bi-plus"></i> Crear nuevo contrato
-              </a>
-            </div>
-          }
-        </div>
-        <span class="badge-activo-c">
-          <i class="bi bi-circle-fill me-1" style="font-size:0.45rem;"></i>
-          {{ contrato()!.estadoNombre ?? contrato()!.estadoClave ?? 'Activo' }}
-        </span>
+          <span class="badge-activo-c">
+            <i class="bi bi-circle-fill me-1" style="font-size:0.45rem;"></i>
+            {{ contrato()!.estadoNombre ?? contrato()!.estadoClave ?? 'Activo' }}
+          </span>
+        }
       </div>
     } @else if (!loading()) {
       <div class="contrato-hero" style="justify-content:center;">
@@ -347,7 +368,7 @@
           @if (puedeCrearContrato()) {
             <a routerLink="/portal/crear-contrato"
                class="btn btn-light btn-sm mt-2"
-               style="font-weight:600;color:var(--azul-principal);border-radius:20px;padding:5px 16px;display:inline-flex;align-items:center;gap:5px;">
+               style="font-weight:600;color:#fff;background:#f47713;border:1px solid #f47713;border-radius:20px;padding:5px 16px;display:inline-flex;align-items:center;gap:5px;">
               <i class="bi bi-plus-circle"></i>Crear Contrato
             </a>
           }

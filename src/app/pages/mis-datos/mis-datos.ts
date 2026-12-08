@@ -45,6 +45,9 @@ export class MisDatosComponent implements OnInit, OnDestroy {
   readonly contrato = signal<ContratoResponse | null>(null);
   /** Todos los contratos del cliente (para el selector multi-contrato). */
   readonly contratos = signal<ContratoResponse[]>([]);
+  readonly contratosActivos = computed(() =>
+    this.contratos().filter(c => c.estadoClave === 'VIGENTE' || c.activo)
+  );
   readonly beneficiarios = signal<Beneficiario[]>([]);
   readonly loading = signal(true);
   readonly campoEditando = signal<string | null>(null);
@@ -59,6 +62,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
     if (!p.curp?.trim())     f.push('CURP');
     if (!p.rfc?.trim())      f.push('RFC');
     if (!p.fechaNacimiento)  f.push('fecha de nacimiento');
+    if (!p.sexo?.trim())     f.push('sexo');
     if (!p.calle?.trim())    f.push('domicilio');
     if (!p.telefono?.trim()) f.push('teléfono');
     return f;
