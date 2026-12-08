@@ -4,6 +4,13 @@ import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, Validati
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
+const curpPattern = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
+const curpValidator = (control: AbstractControl): ValidationErrors | null => {
+  const curp = String(control.value ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!curp) return null;
+  return curpPattern.test(curp) ? null : { pattern: true };
+};
+
 @Component({
   selector: 'app-registro',
   imports: [ReactiveFormsModule, RouterLink],
@@ -25,7 +32,7 @@ export class RegistroComponent {
     apMaterno: [''],
     fechaNacimiento: ['', Validators.required],
     sexo: ['', Validators.required],
-    curp: ['', [Validators.required, Validators.pattern(/^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/)]],
+    curp: ['', [Validators.required, curpValidator]],
     telefono: ['', [Validators.required, Validators.pattern(/^\d{10}$/)]],
     correo: ['', [Validators.required, Validators.email]],
     username: ['', [Validators.required, Validators.minLength(4)]],
@@ -54,7 +61,7 @@ export class RegistroComponent {
       apMaterno: v.apMaterno || undefined,
       fechaNacimiento: v.fechaNacimiento,
       sexo: v.sexo,
-      curp: v.curp?.toUpperCase(),
+      curp: v.curp?.replace(/\s+/g, '').toUpperCase(),
       telefono: v.telefono,
       correo: v.correo,
       username: v.username,
