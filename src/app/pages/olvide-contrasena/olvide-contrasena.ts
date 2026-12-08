@@ -2,10 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 @Component({
   selector: 'app-olvide-contrasena',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ErrorAlertComponent],
   templateUrl: './olvide-contrasena.html'
 })
 export class OlvideContrasenaComponent {

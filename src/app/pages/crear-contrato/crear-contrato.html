@@ -58,9 +58,7 @@
         </div>
 
         @if (datosMsg()) {
-          <div class="wizard-alert danger">
-            <i class="bi bi-exclamation-triangle me-2"></i>{{ datosMsg() }}
-          </div>
+          <app-error-alert [message]="datosMsg()" />
         }
 
         <form (ngSubmit)="guardarDatosCliente()">
@@ -151,9 +149,7 @@
 
     <!-- ERROR GLOBAL -->
     @if (errorMsg()) {
-      <div class="wizard-alert danger">
-        <i class="bi bi-exclamation-triangle me-2"></i>{{ errorMsg() }}
-      </div>
+      <app-error-alert [message]="errorMsg()" />
     }
 
     <!-- ════════════════════════════════════════════════════════════
@@ -241,9 +237,7 @@
         </div>
 
         @if (errorVideo()) {
-          <div class="wizard-alert danger" style="margin-top:12px;">
-            <i class="bi bi-exclamation-triangle me-2"></i>{{ errorVideo() }}
-          </div>
+          <app-error-alert [message]="errorVideo()" className="py-2 px-3" style="display:block;margin-top:12px;" />
         }
 
         <!-- Controles de grabación -->

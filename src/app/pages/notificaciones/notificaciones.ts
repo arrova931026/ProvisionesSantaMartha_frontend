@@ -9,12 +9,13 @@ import { AuthService } from '../../core/services/auth.service';
 import { Notificacion } from '../../core/models/notificacion.model';
 import { CobroProgramado } from '../../core/models/cobro.model';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 type Filtro = 'TODOS' | 'PAGO' | 'SISTEMA' | 'COBERTURA' | 'PROMOCION';
 
 @Component({
   selector: 'app-notificaciones',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, RouterLink, ErrorAlertComponent],
   templateUrl: './notificaciones.html'
 })
 export class NotificacionesComponent implements OnInit {

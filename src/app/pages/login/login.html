@@ -78,9 +78,7 @@
     }
 
     @if (errorMsg()) {
-      <div class="alert alert-danger py-2 px-3 mb-3" style="font-size:0.85rem; border-radius:8px;">
-        <i class="bi bi-exclamation-circle me-2"></i>{{ errorMsg() }}
-      </div>
+      <app-error-alert [message]="errorMsg()" />
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>

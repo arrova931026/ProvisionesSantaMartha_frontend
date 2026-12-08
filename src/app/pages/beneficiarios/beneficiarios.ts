@@ -10,6 +10,7 @@ import { MascotaContratoComponent } from '../../shared/mascota-contrato/mascota-
 import { ContratoService } from '../../core/services/contrato.service';
 import { BeneficiarioService } from '../../core/services/beneficiario.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 interface Parentesco {
   id: number;
@@ -19,7 +20,7 @@ interface Parentesco {
 
 @Component({
   selector: 'app-beneficiarios',
-  imports: [ReactiveFormsModule, FormsModule, MascotaContratoComponent],
+  imports: [ReactiveFormsModule, FormsModule, MascotaContratoComponent, ErrorAlertComponent],
   templateUrl: './beneficiarios.html'
 })
 export class BeneficiariosComponent implements OnInit {

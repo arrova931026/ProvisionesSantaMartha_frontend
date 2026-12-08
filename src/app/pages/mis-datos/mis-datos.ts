@@ -14,6 +14,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { forkJoin, of } from 'rxjs';
 import { switchMap, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 type OcrStep =
   'intro' | 'ine-frente' | 'ine-frente-camara' | 'ine-frente-preview' |
@@ -22,7 +23,7 @@ type OcrStep =
 
 @Component({
   selector: 'app-mis-datos',
-  imports: [ReactiveFormsModule, FormsModule, RouterLink, DecimalPipe, MascotaContratoComponent],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, DecimalPipe, MascotaContratoComponent, ErrorAlertComponent],
   templateUrl: './mis-datos.html'
 })
 export class MisDatosComponent implements OnInit, OnDestroy {

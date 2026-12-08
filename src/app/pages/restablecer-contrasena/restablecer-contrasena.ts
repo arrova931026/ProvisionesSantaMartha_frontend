@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   const pw = control.get('nuevaPassword')?.value;
@@ -11,7 +12,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-restablecer-contrasena',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ErrorAlertComponent],
   templateUrl: './restablecer-contrasena.html'
 })
 export class RestablecerContrasenaComponent implements OnInit {

@@ -12,6 +12,7 @@ import { PersonaResponse } from '../../core/models/persona.model';
 import { DocumentosPendientesResponse } from '../../core/models/documento.model';
 import { environment } from '../../../environments/environment';
 import { TipoPlan, CONDICIONES_MUTUALISTA_MASCOTAS } from '../../core/models/tarifa.model';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 interface Plan {
   id: number;
@@ -46,7 +47,7 @@ interface DocTipo {
 
 @Component({
   selector: 'app-crear-contrato',
-  imports: [ReactiveFormsModule, FormsModule, RouterLink],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, ErrorAlertComponent],
   templateUrl: './crear-contrato.html'
 })
 export class CrearContratoComponent implements OnInit, OnDestroy {

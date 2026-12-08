@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 const curpPattern = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 const curpValidator = (control: AbstractControl): ValidationErrors | null => {
@@ -13,7 +14,7 @@ const curpValidator = (control: AbstractControl): ValidationErrors | null => {
 
 @Component({
   selector: 'app-registro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ErrorAlertComponent],
   templateUrl: './registro.html'
 })
 export class RegistroComponent {

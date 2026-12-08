@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +17,7 @@ import { CobroProgramado } from '../../core/models/cobro.model';
   imports: [CurrencyPipe, DatePipe, RouterLink, FormsModule, MascotaContratoComponent],
   templateUrl: './plan-funerario.html'
 })
-export class PlanFunerarioComponent implements OnInit {
+export class PlanFunerarioComponent implements OnInit, OnDestroy {
   readonly etiquetaFrecuenciaPago = etiquetaFrecuenciaPago;
   readonly esMascotas = computed(() => esContratoMutualistaMascotas(this.contrato()));
   private readonly auth = inject(AuthService);
@@ -33,6 +33,7 @@ export class PlanFunerarioComponent implements OnInit {
   readonly errorMsg = signal('');
   readonly descargandoPdf = signal(false);
   readonly mostrarServicios = signal(false);
+  private errorTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
   readonly vigenciaPct = computed(() => {
     const c = this.contrato();
@@ -145,6 +146,8 @@ export class PlanFunerarioComponent implements OnInit {
   descargarPdf() {
     const c = this.contrato();
     if (!c) return;
+    this.clearErrorTimeout();
+    this.errorMsg.set('');
     this.descargandoPdf.set(true);
     this.contratoService.descargarPdf(c.id).subscribe({
       next: (blob) => {
@@ -158,9 +161,24 @@ export class PlanFunerarioComponent implements OnInit {
       },
       error: () => {
         this.errorMsg.set('No se pudo descargar el contrato. Intente de nuevo.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.errorTimeoutId = setTimeout(() => this.errorMsg.set(''), 7000);
         this.descargandoPdf.set(false);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.clearErrorTimeout();
+  }
+
+  cerrarErrorDescarga(): void {
+    this.clearErrorTimeout();
+    this.errorMsg.set('');
+  }
+
+  private clearErrorTimeout(): void {
+    if (this.errorTimeoutId !== undefined) clearTimeout(this.errorTimeoutId);
   }
 
   contratoEstadoBadge(): string {

@@ -63,8 +63,7 @@
       </div>
     } @else {
       @if (errorMsg()) {
-        <div class="alert alert-danger py-2 px-3 mb-3" style="font-size:0.85rem; border-radius:8px;">
-          <i class="bi bi-exclamation-circle me-2"></i>{{ errorMsg() }}
+        <app-error-alert [message]="errorMsg()">
           @if (errorMsg().includes('expirado') || errorMsg().includes('válido')) {
             <div style="margin-top:8px;">
               <a routerLink="/olvide-contrasena" style="color:var(--azul-principal); font-weight:600;">
@@ -72,7 +71,7 @@
               </a>
             </div>
           }
-        </div>
+        </app-error-alert>
       }
 
       @if (!errorMsg() || (!errorMsg().includes('expirado') && !errorMsg().includes('válido'))) {

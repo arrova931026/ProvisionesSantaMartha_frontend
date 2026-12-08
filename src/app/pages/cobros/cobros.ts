@@ -11,10 +11,11 @@ import { ContratoResponse, etiquetaFrecuenciaPago, esContratoMutualistaMascotas 
 import { MascotaContratoComponent } from '../../shared/mascota-contrato/mascota-contrato';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 @Component({
   selector: 'app-cobros',
-  imports: [CurrencyPipe, DatePipe, FormsModule, MascotaContratoComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, MascotaContratoComponent, ErrorAlertComponent],
   templateUrl: './cobros.html'
 })
 export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked {

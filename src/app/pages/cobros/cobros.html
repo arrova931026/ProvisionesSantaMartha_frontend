@@ -488,9 +488,7 @@
                 <div class="mp-seguro"><i class="bi bi-shield-lock me-1"></i>Pago seguro procesado por Mercado Pago</div>
               </div>
               @if (errorMsg()) {
-                <div class="alert alert-danger mt-3 py-2 px-3" style="font-size:.84rem;border-radius:8px;">
-                  <i class="bi bi-exclamation-circle me-1"></i>{{ errorMsg() }}
-                </div>
+                <app-error-alert [message]="errorMsg()" className="mt-3 py-2 px-3" />
               }
               <div class="mt-3 d-flex flex-wrap gap-2 justify-content-center">
                 <span style="font-size:.75rem;color:var(--gris-medio);display:flex;align-items:center;gap:5px;"><i class="bi bi-credit-card"></i> Tarjeta de crédito</span>

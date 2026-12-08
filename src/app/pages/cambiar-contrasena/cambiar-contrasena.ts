@@ -2,6 +2,7 @@ import { Component, signal, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   const nueva = control.get('nuevaPassword')?.value;
@@ -12,7 +13,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-cambiar-contrasena',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ErrorAlertComponent],
   templateUrl: './cambiar-contrasena.html',
 })
 export class CambiarContrasenaComponent {
