@@ -85,7 +85,7 @@
       <!-- Usuario -->
       <div class="mb-3">
         <label for="username" class="form-label">
-          <i class="bi bi-person me-1"></i>Número de contrato o usuario
+          <i class="bi bi-person me-1"></i>Usuario
         </label>
         <input
           type="text"
@@ -93,6 +93,7 @@
           [class.is-invalid]="isInvalid('username')"
           id="username"
           formControlName="username"
+          (input)="normalizeUsername($event)"
           placeholder="Ej. 00123456"
           autocomplete="username"
         />

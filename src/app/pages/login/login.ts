@@ -41,7 +41,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
       this.successMsg.set('Usuario creado exitosamente');
       const username = snap.get('username');
       if (username) {
-        this.form.patchValue({ username });
+        this.form.patchValue({ username: username.toLowerCase() });
       }
     }
   }
@@ -85,6 +85,13 @@ export class LoginComponent implements OnInit, AfterViewInit {
     this.showPassword.update(v => !v);
   }
 
+  normalizeUsername(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const username = input.value.toLowerCase();
+    input.value = username;
+    this.form.controls.username.setValue(username);
+  }
+
   submit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -94,7 +101,9 @@ export class LoginComponent implements OnInit, AfterViewInit {
     this.errorMsg.set('');
 
     const { username, password } = this.form.getRawValue();
-    this.auth.login({ username: username!, password: password! }).subscribe({
+    const normalizedUsername = username!.toLowerCase();
+    this.form.controls.username.setValue(normalizedUsername);
+    this.auth.login({ username: normalizedUsername, password: password! }).subscribe({
       next: () => {
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/portal/inicio';
         this.router.navigateByUrl(returnUrl);

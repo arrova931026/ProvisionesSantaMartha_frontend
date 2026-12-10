@@ -47,6 +47,13 @@ export class RegistroComponent {
     return p && c && p !== c ? { noMatch: true } : null;
   }
 
+  normalizeUsername(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const username = input.value.toLowerCase();
+    input.value = username;
+    this.form.controls.username.setValue(username);
+  }
+
   submit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -56,6 +63,7 @@ export class RegistroComponent {
     this.errorMsg.set('');
 
     const v = this.form.getRawValue();
+  const username = (v.username ?? '').toLowerCase();
     const payload = {
       nombre: v.nombre,
       apPaterno: v.apPaterno,
@@ -65,13 +73,13 @@ export class RegistroComponent {
       curp: v.curp?.replace(/\s+/g, '').toUpperCase(),
       telefono: v.telefono,
       correo: v.correo,
-      username: v.username,
+      username,
       password: v.password
     };
 
     this.http.post(`${environment.apiUrl}/auth/registro`, payload).subscribe({
       next: () => {
-        this.router.navigate(['/login'], { queryParams: { registered: '1', username: v.username } });
+        this.router.navigate(['/login'], { queryParams: { registered: '1', username } });
       },
       error: (err) => {
         this.loading.set(false);
