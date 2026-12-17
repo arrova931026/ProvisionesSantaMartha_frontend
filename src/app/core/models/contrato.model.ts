@@ -63,6 +63,11 @@ export interface BeneficiarioRequest {
   fechaNacimiento?: string;
   telefono?: string;
   correo?: string;
-  parentescoId: number;
+  parentescoId?: number;
   porcentajeCobertura: number;
+  caracteristicas?: string;
+  fotoUrl?: string;
+  peso?: number;
+  raza?: string;
+  edad?: number;
 }

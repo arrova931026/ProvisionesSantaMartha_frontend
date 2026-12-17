@@ -12,6 +12,11 @@ export interface Beneficiario {
   esTitular?: boolean;
   telefono?: string;
   correo?: string;
+  caracteristicas?: string;
+  fotoUrl?: string;
+  peso?: number;
+  raza?: string;
+  edad?: number;
 }
 
 // Alias used by ContratoService and plan-funerario

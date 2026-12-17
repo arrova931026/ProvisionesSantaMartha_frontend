@@ -197,6 +197,16 @@
               @if (b.correo) {
                 <div class="benef-dato"><i class="bi bi-envelope"></i> {{ b.correo }}</div>
               }
+              @if (esPrevisionMascotas()) {
+                @if (b.fotoUrl) {
+                  <img [src]="urlMascota(b.fotoUrl, fotoMascotaCacheKey())!" [alt]="b.nombreCompleto"
+                       style="width:100%;height:180px;object-fit:cover;border-radius:8px;margin:4px 0 10px;" />
+                }
+                @if (b.raza) { <div class="benef-dato"><i class="bi bi-paw"></i> Raza: {{ b.raza }}</div> }
+                @if (b.peso) { <div class="benef-dato"><i class="bi bi-speedometer2"></i> Peso: {{ b.peso }} kg</div> }
+                @if (b.edad !== undefined && b.edad !== null) { <div class="benef-dato"><i class="bi bi-calendar-heart"></i> Edad: {{ b.edad }} años</div> }
+                @if (b.caracteristicas) { <div class="benef-dato"><i class="bi bi-card-text"></i> {{ b.caracteristicas }}</div> }
+              }
               @if (b.porcentajeCobertura) {
                 <div class="porcentaje-barra">
                   <div class="porcentaje-fill" [style.width.%]="b.porcentajeCobertura"></div>
@@ -366,6 +376,46 @@
           }
 
           <div class="row g-3">
+            @if (esPrevisionMascotas()) {
+              <div class="col-12 col-md-4">
+                <label class="form-label-sh">Nombre de la mascota <span style="color:var(--rojo);">*</span></label>
+                <input type="text" formControlName="nombre" class="form-ctrl" [class.invalid]="isInvalidEdit('nombre')"/>
+                @if (isInvalidEdit('nombre')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Requerido.</div> }
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label-sh">Raza <span style="color:var(--rojo);">*</span></label>
+                <input type="text" formControlName="raza" class="form-ctrl" [class.invalid]="isInvalidEdit('raza')"/>
+                @if (isInvalidEdit('raza')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Requerida.</div> }
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label-sh">Peso (kg) <span style="color:var(--rojo);">*</span></label>
+                <input type="number" formControlName="peso" min="0.001" step="0.001" class="form-ctrl" [class.invalid]="isInvalidEdit('peso')"/>
+                @if (isInvalidEdit('peso')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Ingrese un peso válido.</div> }
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label-sh">Edad (años) <span style="color:var(--rojo);">*</span></label>
+                <input type="number" formControlName="edad" min="0" max="100" class="form-ctrl" [class.invalid]="isInvalidEdit('edad')"/>
+                @if (isInvalidEdit('edad')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Ingrese una edad válida.</div> }
+              </div>
+              <div class="col-12 col-md-8">
+                <label class="form-label-sh">Características <span style="color:var(--rojo);">*</span></label>
+                <textarea formControlName="caracteristicas" rows="3" class="form-ctrl" [class.invalid]="isInvalidEdit('caracteristicas')"></textarea>
+                @if (isInvalidEdit('caracteristicas')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Requeridas.</div> }
+              </div>
+              <div class="col-12">
+                <label class="form-label-sh">Fotografía de la mascota</label>
+                @if (fotoMascotaPreview()) {
+                  <img [src]="fotoMascotaPreview()!" alt="Fotografía de la mascota"
+                       style="display:block;width:180px;height:180px;object-fit:cover;border-radius:10px;border:1px solid var(--gris-borde);margin-bottom:10px;" />
+                } @else {
+                  <div style="width:180px;height:180px;border:1px dashed var(--gris-borde);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--gris-medio);margin-bottom:10px;">
+                    <i class="bi bi-camera" style="font-size:2rem;"></i>
+                  </div>
+                }
+                <input type="file" accept="image/jpeg,image/png" (change)="seleccionarFotoMascota($event)" class="form-ctrl" />
+                <div class="field-hint"><i class="bi bi-info-circle"></i> Seleccione una imagen JPG, JPEG o PNG para reemplazar la actual.</div>
+              </div>
+            } @else {
             <div class="col-12 col-md-4">
               <label class="form-label-sh">Nombre(s) <span style="color:var(--rojo);">*</span></label>
               <input type="text" formControlName="nombre" class="form-ctrl" [class.invalid]="isInvalidEdit('nombre')"/>
@@ -411,6 +461,7 @@
                      class="form-ctrl" [class.invalid]="isInvalidEdit('porcentajeCobertura')"/>
               @if (isInvalidEdit('porcentajeCobertura')) { <div class="field-error"><i class="bi bi-exclamation-circle"></i> Ingrese entre 1 y 100.</div> }
             </div>
+            }
           </div>
         </div>
         <div class="modal-footer-sh">

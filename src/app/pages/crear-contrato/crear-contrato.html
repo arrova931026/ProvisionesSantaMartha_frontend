@@ -528,7 +528,13 @@
           <i class="bi bi-people wc-icon"></i>
           <div>
             <h2>{{ esMutualistaMascotas() ? 'Resumen del contrato' : 'Beneficiarios' }}</h2>
-            @if (!esMutualistaMascotas()) {
+            @if (esPrevisionMascotas()) {
+              <p>
+              El plan <strong>{{ planSeleccionado()!.nombre }}</strong> permite
+              <strong>{{ maxBeneficiarios() }}</strong> mascota(s) beneficiaria(s).
+              Capture nombre, características, fotografía, peso, raza y edad.
+              </p>
+            } @else if (!esMutualistaMascotas()) {
               <p>
               El plan <strong>{{ planSeleccionado()!.nombre }}</strong> permite
               <strong>{{ maxBeneficiarios() }}</strong> beneficiario(s).
@@ -546,6 +552,53 @@
           <p>{{ mascotaForm.getRawValue().colorCaracteristicas }}</p>
           <p>{{ condicionesMascotas }}</p>
           <p>{{ leyendaConsentimiento() }}</p>
+        } @else if (esPrevisionMascotas()) {
+          <form [formGroup]="benefForm">
+            <div formArrayName="beneficiarios">
+              @for (g of benefControls; track $index) {
+                <div class="benef-card" [formGroupName]="$index">
+                  <div class="benef-num">Mascota beneficiaria {{ $index + 1 }}</div>
+                  <div class="benef-row">
+                    <div class="benef-field">
+                      <label>Nombre *</label>
+                      <input formControlName="nombre" placeholder="Nombre de la mascota">
+                    </div>
+                    <div class="benef-field">
+                      <label>Raza *</label>
+                      <input formControlName="raza" placeholder="Raza">
+                    </div>
+                    <div class="benef-field">
+                      <label>Edad (años) *</label>
+                      <input type="number" formControlName="edad" min="0" max="100">
+                    </div>
+                  </div>
+                  <div class="benef-row">
+                    <div class="benef-field">
+                      <label>Peso (kg) *</label>
+                      <input type="number" formControlName="peso" min="0" step="any">
+                    </div>
+                    <div class="benef-field">
+                      <label>Características *</label>
+                      <input formControlName="caracteristicas" placeholder="Color, señas particulares">
+                    </div>
+                    <div class="benef-field">
+                      <label>Fotografía *</label>
+                      <input type="file" accept="image/jpeg,image/png" (change)="seleccionarFotoBeneficiario($index, $event)">
+                    </div>
+                  </div>
+                  <button type="button" class="benef-remove" (click)="eliminarBeneficiario($index)">
+                    <i class="bi bi-trash me-1"></i>Quitar mascota
+                  </button>
+                </div>
+              }
+            </div>
+          </form>
+
+          @if (benefArray.length < maxBeneficiarios()) {
+            <button class="btn-agregar-benef" (click)="agregarBeneficiarioForm()">
+              <i class="bi bi-plus-circle me-2"></i>Agregar mascota
+            </button>
+          }
         } @else if (maxBeneficiarios() === 0) {
           <div class="no-beneficiaries-note">
             <i class="bi bi-paw"></i>

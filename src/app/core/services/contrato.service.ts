@@ -33,6 +33,12 @@ export class ContratoService {
     return this.http.post<ContratoResponse>(this.base, data);
   }
 
+  subirFotoBeneficiarioMascota(contratoId: number, file: File): Observable<{ url: string }> {
+    const form = new FormData();
+    form.append('foto', file);
+    return this.http.post<{ url: string }>(`${this.base}/${contratoId}/beneficiarios/foto`, form);
+  }
+
   agregarBeneficiario(contratoId: number, data: BeneficiarioRequest): Observable<BeneficiarioResponse> {
     return this.http.post<BeneficiarioResponse>(`${this.base}/${contratoId}/beneficiarios`, data);
   }

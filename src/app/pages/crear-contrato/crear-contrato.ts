@@ -149,7 +149,12 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   get benefArray(): FormArray { return this.benefForm.get('beneficiarios') as FormArray; }
 
   readonly esMutualistaMascotas = computed(() => this.planSeleccionado()?.tipoPlan === 'MUTUALISTA_MASCOTAS');
-  readonly maxBeneficiarios = computed(() => this.esMutualistaMascotas() ? 0 : this.planSeleccionado()?.numeroBeneficiarios ?? 0);
+  readonly esPrevisionMascotas = computed(() => this.planSeleccionado()?.tipoPlan === 'MASCOTAS');
+  readonly maxBeneficiarios = computed(() => {
+    if (this.esMutualistaMascotas()) return 0;
+    if (this.esPrevisionMascotas()) return this.planSeleccionado()?.numeroBeneficiarios || 1;
+    return this.planSeleccionado()?.numeroBeneficiarios ?? 0;
+  });
   readonly condicionesMascotas = CONDICIONES_MUTUALISTA_MASCOTAS;
   readonly mascotaForm = this.fb.nonNullable.group({
     nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -899,6 +904,18 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
 
   agregarBeneficiarioForm() {
     if (this.benefArray.length >= this.maxBeneficiarios()) return;
+    if (this.esPrevisionMascotas()) {
+      this.benefArray.push(this.fb.group({
+        nombre: ['', [Validators.required, Validators.pattern(/\S/) ]],
+        caracteristicas: ['', [Validators.required, Validators.pattern(/\S/) ]],
+        foto: [null, Validators.required],
+        peso: [null, [Validators.required, Validators.min(Number.MIN_VALUE)]],
+        raza: ['', [Validators.required, Validators.pattern(/\S/) ]],
+        edad: [null, [Validators.required, Validators.min(0), Validators.max(100)]],
+        fotoUrl: ['']
+      }));
+      return;
+    }
     this.benefArray.push(this.fb.group({
       nombre:              ['', Validators.required],
       apPaterno:           ['', Validators.required],
@@ -908,6 +925,19 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       parentescoId:        [null, Validators.required],
       porcentajeCobertura: [100, [Validators.required, Validators.min(1), Validators.max(100)]]
     }));
+  }
+
+  seleccionarFotoBeneficiario(i: number, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png)$/.test(file.type)) {
+      this.errorMsg.set('La fotografía debe ser JPG, JPEG o PNG.');
+      return;
+    }
+    const g = this.benefArray.at(i) as FormGroup;
+    g.get('foto')?.setValue(file);
+    g.get('foto')?.markAsDirty();
   }
 
   eliminarBeneficiario(i: number) {
@@ -1159,8 +1189,25 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
 
         if (validos.length === 0) return of({ contrato, benefs: [] });
 
-        const reqs = validos.map(b =>
-          this.contratoService.agregarBeneficiario(contrato.id, {
+        const reqs = validos.map(b => {
+          if (plan.tipoPlan === 'MASCOTAS') {
+            const foto = b.foto as File | null;
+            if (!foto) return of(null);
+            return this.contratoService.subirFotoBeneficiarioMascota(contrato.id, foto).pipe(
+              switchMap(({ url }) => this.contratoService.agregarBeneficiario(contrato.id, {
+                nombre: b.nombre,
+                apPaterno: 'Mascota',
+                caracteristicas: b.caracteristicas,
+                fotoUrl: url,
+                peso: +b.peso,
+                raza: b.raza,
+                edad: +b.edad,
+                porcentajeCobertura: 100
+              })),
+              catchError(() => of(null))
+            );
+          }
+          return this.contratoService.agregarBeneficiario(contrato.id, {
             nombre:              b.nombre,
             apPaterno:           b.apPaterno,
             apMaterno:           b.apMaterno || undefined,
@@ -1168,8 +1215,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
             telefono:            b.telefono || undefined,
             parentescoId:        +b.parentescoId,
             porcentajeCobertura: +b.porcentajeCobertura
-          }).pipe(catchError(() => of(null)))
-        );
+          }).pipe(catchError(() => of(null)));
+        });
         return forkJoin(reqs).pipe(
           switchMap(benefs => of({ contrato, benefs }))
         );
@@ -1194,6 +1241,19 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   private _validarBeneficiarios(): string | null {
+    if (this.esPrevisionMascotas()) {
+      for (let i = 0; i < this.benefArray.length; i++) {
+        const g = this.benefArray.at(i) as FormGroup;
+        const n = (idx: string) => g.get(idx)?.value;
+        if (!n('nombre')?.trim()) return `Mascota beneficiaria ${i + 1}: el nombre es requerido.`;
+        if (!n('caracteristicas')?.trim()) return `Mascota beneficiaria ${i + 1}: las características son requeridas.`;
+        if (!n('foto')) return `Mascota beneficiaria ${i + 1}: la fotografía es requerida.`;
+        if (!n('peso') || +n('peso') <= 0) return `Mascota beneficiaria ${i + 1}: el peso debe ser mayor que cero.`;
+        if (!n('raza')?.trim()) return `Mascota beneficiaria ${i + 1}: la raza es requerida.`;
+        if (n('edad') === null || n('edad') === '' || +n('edad') < 0) return `Mascota beneficiaria ${i + 1}: la edad es requerida.`;
+      }
+      return null;
+    }
     for (let i = 0; i < this.benefArray.length; i++) {
       const g = this.benefArray.at(i) as FormGroup;
       const n = (idx: string) => g.get(idx)?.value;

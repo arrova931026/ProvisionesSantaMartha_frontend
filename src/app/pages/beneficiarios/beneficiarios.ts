@@ -2,7 +2,7 @@ import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { ReactiveFormsModule, FormsModule, FormBuilder, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { Beneficiario } from '../../core/models/beneficiario.model';
 import { BeneficiarioRequest, ContratoResponse, esContratoMutualistaMascotas } from '../../core/models/contrato.model';
@@ -46,14 +46,20 @@ export class BeneficiariosComponent implements OnInit {
   readonly guardando           = signal(false);
   readonly guardandoEdicion    = signal(false);
   readonly eliminando          = signal(false);
+  readonly fotoMascotaPreview = signal<string | null>(null);
+  readonly subiendoFotoMascota = signal(false);
+  readonly fotoMascotaCacheKey = signal(0);
   readonly maxBeneficiarios = signal<number>(0);
   readonly esMascotas = computed(() => esContratoMutualistaMascotas(this.contrato()));
+  readonly esPrevisionMascotas = computed(() => this.contrato()?.tipoPlan === 'MASCOTAS');
   readonly limitAlcanzado   = computed(() =>
     this.esMascotas() || (this.maxBeneficiarios() > 0 && this.beneficiarios().length >= this.maxBeneficiarios())
   );
   private contratoId: number | null = null;
   private beneficiarioEditandoId: number | null = null;
   private beneficiarioAEliminarId: number | null = null;
+  private fotoMascotaSeleccionada: File | null = null;
+  private fotoMascotaPreviewBlob: string | null = null;
   readonly beneficiarioAEliminarNombre = signal('');
 
   readonly form = this.fb.group({
@@ -75,7 +81,12 @@ export class BeneficiariosComponent implements OnInit {
     fechaNacimiento:     [''],
     telefono:            ['', Validators.pattern(/^\d{10}$/)],
     correo:              ['', Validators.email],
-    porcentajeCobertura: [null as number | null, [Validators.required, Validators.min(1), Validators.max(100)]]
+    porcentajeCobertura: [null as number | null, [Validators.required, Validators.min(1), Validators.max(100)]],
+    caracteristicas:     ['', Validators.required],
+    peso:                [null as number | null, [Validators.required, Validators.min(Number.MIN_VALUE)]],
+    raza:                ['', Validators.required],
+    edad:                [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
+    fotoUrl:             ['']
   });
 
   ngOnInit() {
@@ -128,16 +139,45 @@ export class BeneficiariosComponent implements OnInit {
   abrirEditar(b: Beneficiario) {
     this.beneficiarioEditandoId = b.id;
     this.errorMsg.set('');
+    this.fotoMascotaSeleccionada = null;
+    this.fotoMascotaPreviewBlob = null;
+    const fotoActual = this.urlMascota(b.fotoUrl);
+    this.fotoMascotaPreview.set(this.esPrevisionMascotas() && fotoActual
+      ? `${fotoActual}${fotoActual.includes('?') ? '&' : '?'}v=${Date.now()}`
+      : null);
     this.formEditar.reset({
-      nombre:              b.nombre              ?? '',
-      apPaterno:           b.apPaterno           ?? '',
+      nombre:              b.nombre              ?? b.nombreCompleto ?? '',
+      apPaterno:           b.apPaterno           ?? (this.esPrevisionMascotas() ? 'Mascota' : ''),
       apMaterno:           b.apMaterno           ?? '',
       parentescoId:        b.parentescoId        ?? null,
       fechaNacimiento:     '',
       telefono:            b.telefono            ?? '',
       correo:              b.correo              ?? '',
-      porcentajeCobertura: b.porcentajeCobertura ?? 100
+      porcentajeCobertura: b.porcentajeCobertura ?? 100,
+      caracteristicas:     b.caracteristicas     ?? '',
+      peso:                b.peso                ?? null,
+      raza:                b.raza                ?? '',
+      edad:                b.edad                ?? null,
+      fotoUrl:             b.fotoUrl             ?? ''
     });
+    if (this.esPrevisionMascotas()) {
+      this.formEditar.controls.apPaterno.clearValidators();
+      this.formEditar.controls.parentescoId.clearValidators();
+      this.formEditar.controls.porcentajeCobertura.clearValidators();
+      this.formEditar.controls.caracteristicas.setValidators(Validators.required);
+      this.formEditar.controls.peso.setValidators([Validators.required, Validators.min(Number.MIN_VALUE)]);
+      this.formEditar.controls.raza.setValidators(Validators.required);
+      this.formEditar.controls.edad.setValidators([Validators.required, Validators.min(0), Validators.max(100)]);
+    } else {
+      this.formEditar.controls.apPaterno.setValidators(Validators.required);
+      this.formEditar.controls.parentescoId.setValidators(Validators.required);
+      this.formEditar.controls.porcentajeCobertura.setValidators([Validators.required, Validators.min(1), Validators.max(100)]);
+      this.formEditar.controls.caracteristicas.clearValidators();
+      this.formEditar.controls.peso.clearValidators();
+      this.formEditar.controls.raza.clearValidators();
+      this.formEditar.controls.edad.clearValidators();
+    }
+    this.formEditar.updateValueAndValidity();
     this.mostrarModalEditar.set(true);
   }
 
@@ -145,6 +185,44 @@ export class BeneficiariosComponent implements OnInit {
     this.mostrarModalEditar.set(false);
     this.formEditar.reset();
     this.beneficiarioEditandoId = null;
+    this.fotoMascotaSeleccionada = null;
+    this.limpiarPreviewBlob();
+    this.fotoMascotaPreview.set(null);
+  }
+
+  urlMascota(url?: string, cacheKey = 0): string | null {
+    if (!url) return null;
+    let fullUrl: string;
+    if (/^https?:\/\//.test(url)) {
+      fullUrl = url;
+    } else {
+      const apiBase = environment.apiUrl.replace(/\/api$/, '');
+      fullUrl = `${apiBase}${url.startsWith('/') ? '' : '/'}${url}`;
+    }
+    if (!cacheKey) return fullUrl;
+    return `${fullUrl}${fullUrl.includes('?') ? '&' : '?'}v=${cacheKey}`;
+  }
+
+  seleccionarFotoMascota(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!/^image\/((jpeg)|(jpg)|(png))$/.test(file.type)) {
+      this.errorMsg.set('La fotografía debe ser JPG, JPEG o PNG.');
+      input.value = '';
+      return;
+    }
+    this.limpiarPreviewBlob();
+    this.fotoMascotaSeleccionada = file;
+    this.fotoMascotaPreviewBlob = URL.createObjectURL(file);
+    this.fotoMascotaPreview.set(this.fotoMascotaPreviewBlob);
+  }
+
+  private limpiarPreviewBlob() {
+    if (this.fotoMascotaPreviewBlob) {
+      URL.revokeObjectURL(this.fotoMascotaPreviewBlob);
+      this.fotoMascotaPreviewBlob = null;
+    }
   }
 
   guardarEdicion() {
@@ -155,24 +233,48 @@ export class BeneficiariosComponent implements OnInit {
     const v = this.formEditar.getRawValue();
     const req: BeneficiarioRequest = {
       nombre:              v.nombre!,
-      apPaterno:           v.apPaterno!,
+      apPaterno:           v.apPaterno || (this.esPrevisionMascotas() ? 'Mascota' : ''),
       apMaterno:           v.apMaterno        || undefined,
       fechaNacimiento:     v.fechaNacimiento  || undefined,
       telefono:            v.telefono         || undefined,
       correo:              v.correo           || undefined,
-      parentescoId:        +v.parentescoId!,
-      porcentajeCobertura: +(v.porcentajeCobertura ?? 100)
+      parentescoId:        v.parentescoId ? +v.parentescoId : undefined,
+      porcentajeCobertura: this.esPrevisionMascotas() ? 100 : +(v.porcentajeCobertura ?? 100),
+      caracteristicas:     this.esPrevisionMascotas() ? v.caracteristicas || undefined : undefined,
+      fotoUrl:             this.esPrevisionMascotas() ? v.fotoUrl || undefined : undefined,
+      peso:                this.esPrevisionMascotas() ? (v.peso ?? undefined) : undefined,
+      raza:                this.esPrevisionMascotas() ? v.raza || undefined : undefined,
+      edad:                this.esPrevisionMascotas() ? (v.edad ?? undefined) : undefined
     };
-    this.beneficiarioService.actualizar(this.contratoId, this.beneficiarioEditandoId, req).subscribe({
+    const actualizar = (fotoUrl?: string) => {
+      if (fotoUrl) req.fotoUrl = fotoUrl;
+      return this.beneficiarioService.actualizar(this.contratoId!, this.beneficiarioEditandoId!, req);
+    };
+
+    const solicitud = this.esPrevisionMascotas() && this.fotoMascotaSeleccionada
+      ? this.contratoService.subirFotoBeneficiarioMascota(this.contratoId, this.fotoMascotaSeleccionada).pipe(
+          switchMap(({ url }) => {
+            const fullUrl = this.urlMascota(url);
+            if (fullUrl) this.fotoMascotaPreview.set(`${fullUrl}?v=${Date.now()}`);
+            return actualizar(url);
+          })
+        )
+      : actualizar();
+
+    this.subiendoFotoMascota.set(!!this.fotoMascotaSeleccionada);
+    solicitud.subscribe({
       next: (actualizado) => {
         this.beneficiarios.update(list => list.map(b => b.id === actualizado.id ? actualizado : b));
+        this.fotoMascotaCacheKey.set(Date.now());
         this.guardandoEdicion.set(false);
+        this.subiendoFotoMascota.set(false);
         this.cerrarEditar();
         this.successMsg.set('Beneficiario actualizado correctamente.');
         setTimeout(() => this.successMsg.set(''), 4000);
       },
       error: (err) => {
         this.guardandoEdicion.set(false);
+        this.subiendoFotoMascota.set(false);
         const details = err?.error?.details as string[] | undefined;
         this.errorMsg.set(details?.join(', ') ?? err?.error?.message ?? err?.error?.mensaje ?? 'Error al actualizar.');
       }
