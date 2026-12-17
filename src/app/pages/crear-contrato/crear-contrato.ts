@@ -23,6 +23,7 @@ interface Plan {
   mensualidad: number;
   duracionMeses: number;
   numeroBeneficiarios: number;
+  incrementoPorcentualAnual?: boolean;
   aportacionDiaria?: number;
   condiciones?: string;
   articulosIncluidos: { nombre: string; descripcion?: string; modalidad?: 'CREMACION' | 'INHUMACION' | null }[];
@@ -890,6 +891,13 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     if (plan.tipoPlan === 'MASCOTAS') {
       // El monto total a liquidar = cuota mensual × duración del contrato
       return plan.mensualidad * plan.duracionMeses;
+    }
+    if (plan.tipoPlan === 'HUMANOS') {
+      const bloques = Math.floor(plan.duracionMeses / 12);
+      const porcentaje = plan.incrementoPorcentualAnual && bloques > 0
+        ? 10 + (bloques - 1) * 5
+        : 0;
+      return plan.precioTotal * (1 + porcentaje / 100);
     }
     if (plan.tipoPlan !== 'MUTUALISTA') return plan.precioTotal;
     const frecuencia = this.frecuenciaPago() ?? 'ANUAL';
