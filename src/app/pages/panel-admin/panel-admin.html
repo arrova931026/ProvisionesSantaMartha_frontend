@@ -661,12 +661,30 @@
                     <label class="form-label-sh">Beneficiarios *</label>
                     <input type="number" class="form-control" min="0" [(ngModel)]="planForm.numeroBeneficiarios" name="planBeneficiarios"/>
                   </div>
+                  <div class="col-12">
+                    <div class="d-flex align-items-center justify-content-between gap-3" style="padding:12px 14px;border:1px solid var(--gris-borde);border-radius:10px;background:var(--blanco);">
+                      <div>
+                        <label class="form-label-sh mb-1">Incremento Porcentual Anual</label>
+                        <div style="font-size:0.74rem;color:var(--gris-medio);">
+                          Aumenta 5% por cada periodo adicional de 12 meses. El periodo inicial de 12 meses aumenta 10%.
+                        </div>
+                      </div>
+                      <div class="form-check form-switch mb-0" style="padding-left:3.2rem;">
+                        <input class="form-check-input" type="checkbox" role="switch" [(ngModel)]="incrementoPorcentualAnual" name="incrementoPorcentualAnual">
+                      </div>
+                    </div>
+                  </div>
                   <!-- Mensualidad calculada en vivo -->
                   <div class="col-12">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;background:#f7faf9;border:1px dashed var(--gris-borde);border-radius:10px;padding:12px 16px;flex-wrap:wrap;">
                       <span style="font-size:0.82rem;color:var(--gris-texto);">
                         <i class="bi bi-calculator me-1"></i>
-                        {{ planForm.precioTotal | currency:'MXN':'symbol-narrow':'1.0-0' }} ÷ {{ planForm.duracionMeses }} meses
+                        {{ planForm.precioTotal | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                        @if (incrementoPorcentualAnual) {
+                          × {{ 1 + porcentajeIncrementoHumano() / 100 }} = {{ precioHumanoFinal() | currency:'MXN':'symbol-narrow':'1.0-2' }} total (+{{ porcentajeIncrementoHumano() }}%)
+                        } @else {
+                          ÷ {{ planForm.duracionMeses }} meses
+                        }
                       </span>
                       <span style="font-size:1.15rem;font-weight:800;color:var(--azul-principal);">
                         {{ mensualidadHumano() | currency:'MXN':'symbol-narrow':'1.0-2' }} / mes
@@ -789,7 +807,14 @@
                       <span style="font-weight:700;font-size:0.95rem;">{{ p.nombre }}</span>
                       <span [class]="p.activo ? 'badge-verde' : 'badge-rojo'" style="font-size:0.68rem;">{{ p.activo ? 'ACTIVO' : 'INACTIVO' }}</span>
                     </div>
-                    <div style="font-size:1.3rem;font-weight:800;color:var(--azul-principal);">{{ p.precioTotal | currency:'MXN':'symbol-narrow':'1.0-0' }}</div>
+                    <div style="font-size:1.3rem;font-weight:800;color:var(--azul-principal);">
+                      {{ (tipoTarifa() === 'HUMANOS' ? precioPlanHumanoFinal(p) : p.precioTotal) | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                    </div>
+                    @if (tipoTarifa() === 'HUMANOS' && porcentajeIncrementoPlanHumano(p) > 0) {
+                      <div style="font-size:0.72rem;color:var(--naranja);font-weight:700;margin-bottom:4px;">
+                        Incluye incremento anual de {{ porcentajeIncrementoPlanHumano(p) }}%
+                      </div>
+                    }
                     <div style="font-size:0.76rem;color:var(--gris-medio);margin-bottom:8px;">
                       {{ p.mensualidad | currency:'MXN':'symbol-narrow':(tipoTarifa() === 'MUTUALISTA_MASCOTAS' ? '1.2-2' : '1.0-0') }} / mes · {{ p.duracionMeses }} meses
                       @if (tipoTarifa() === 'MUTUALISTA_MASCOTAS') {

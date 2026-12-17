@@ -132,6 +132,7 @@ export class PanelAdminComponent implements OnInit {
   // Mascotas: N cantidad + % extra por mascota adicional
   cantidadMascotasInput = 1;
   porcentajeExtraInput = 0;
+  incrementoPorcentualAnual = false;
 
   /** Precio final calculado en tiempo real: base × (1 + %×(N-1)/100) × N... */
   precioMascotasFinal(): number {
@@ -142,17 +143,39 @@ export class PanelAdminComponent implements OnInit {
     return base + base * (1 + pct / 100) * (n - 1);
   }
 
-  /** Mensualidad de humanos calculada en vivo: precioTotal ÷ duración. */
-  mensualidadHumano(): number {
+  porcentajeIncrementoHumano(): number {
+    if (!this.incrementoPorcentualAnual) return 0;
+    const meses = Math.max(0, this.planForm.duracionMeses || 0);
+    const bloques = Math.floor(meses / 12);
+    return bloques > 0 ? 10 + (bloques - 1) * 5 : 0;
+  }
+
+  precioHumanoFinal(): number {
     const total = this.planForm.precioTotal || 0;
+    return total * (1 + this.porcentajeIncrementoHumano() / 100);
+  }
+
+  /** Mensualidad de humanos calculada en vivo: precio final ÷ duración. */
+  mensualidadHumano(): number {
     const meses = Math.max(1, this.planForm.duracionMeses || 1);
-    return total / meses;
+    return this.precioHumanoFinal() / meses;
   }
 
   mensualidadMutualistaMascotas(): number {
     const total = this.planForm.precioTotal || 0;
     const meses = Math.max(1, this.planForm.duracionMeses || 1);
     return total / meses;
+  }
+
+  porcentajeIncrementoPlanHumano(plan: TarifaPlan): number {
+    if (plan.tipoPlan !== 'HUMANOS' || !plan.incrementoPorcentualAnual) return 0;
+    const bloques = Math.floor(Math.max(0, plan.duracionMeses) / 12);
+    return bloques > 0 ? 10 + (bloques - 1) * 5 : 0;
+  }
+
+  precioPlanHumanoFinal(plan: TarifaPlan): number {
+    const porcentaje = this.porcentajeIncrementoPlanHumano(plan);
+    return plan.precioTotal * (1 + porcentaje / 100);
   }
 
   esMutualistaMascotasBasico(plan: TarifaPlan | null): boolean {
@@ -408,10 +431,12 @@ export class PanelAdminComponent implements OnInit {
         mensualidad: plan.mensualidad,
         duracionMeses: plan.duracionMeses,
         numeroBeneficiarios: plan.numeroBeneficiarios,
+        incrementoPorcentualAnual: plan.incrementoPorcentualAnual ?? false,
         articuloIds: []
       };
       this.cantidadMascotasInput = plan.numeroBeneficiarios || 1;
       this.porcentajeExtraInput = plan.porcentajeExtraMascota ?? 0;
+      this.incrementoPorcentualAnual = plan.incrementoPorcentualAnual ?? false;
       // Precargar los servicios que ya tiene el plan
       this.articulosSeleccionados = new Set(
         plan.articulosIncluidos
@@ -423,6 +448,7 @@ export class PanelAdminComponent implements OnInit {
       this.planForm = this.nuevoPlanForm();
       this.cantidadMascotasInput = 1;
       this.porcentajeExtraInput = 0;
+      this.incrementoPorcentualAnual = false;
       this.articulosSeleccionados.clear();
     }
     if (this.tipoTarifa() === 'MUTUALISTA_MASCOTAS' && !plan) {
@@ -464,7 +490,7 @@ export class PanelAdminComponent implements OnInit {
       this.planForm.mensualidad = this.cuotaMensualMascota();
       // duracionMeses ya la eligió el admin en el formulario
     } else if (tipo === 'HUMANOS') {
-      // Mensualidad derivada: precio total ÷ duración
+      this.planForm.incrementoPorcentualAnual = this.incrementoPorcentualAnual;
       this.planForm.mensualidad = this.mensualidadHumano();
     }
 
@@ -505,7 +531,7 @@ export class PanelAdminComponent implements OnInit {
   }
 
   private nuevoPlanForm(): PlanTarifaRequest {
-    return { nombre: '', descripcion: '', precioTotal: 0, mensualidad: 0, duracionMeses: 12, numeroBeneficiarios: 1, articuloIds: [] };
+    return { nombre: '', descripcion: '', precioTotal: 0, mensualidad: 0, duracionMeses: 12, numeroBeneficiarios: 1, incrementoPorcentualAnual: false, articuloIds: [] };
   }
 
   private mostrarMsgTarifa(msg: string, tipo: 'success' | 'danger') {

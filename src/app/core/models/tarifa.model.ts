@@ -23,6 +23,7 @@ export interface TarifaPlan {
   duracionMeses: number;
   numeroBeneficiarios: number;
   porcentajeExtraMascota: number;
+  incrementoPorcentualAnual?: boolean;
   activo: boolean;
   articulosIncluidos: { nombre: string; descripcion?: string; modalidad?: string | null }[];
 }
@@ -43,5 +44,6 @@ export interface PlanTarifaRequest {
   duracionMeses: number;
   numeroBeneficiarios: number;
   porcentajeExtraMascota?: number;
+  incrementoPorcentualAnual?: boolean;
   articuloIds?: number[];
 }
