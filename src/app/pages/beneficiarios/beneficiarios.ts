@@ -11,6 +11,7 @@ import { ContratoService } from '../../core/services/contrato.service';
 import { BeneficiarioService } from '../../core/services/beneficiario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
+import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 interface Parentesco {
   id: number;
@@ -28,6 +29,7 @@ export class BeneficiariosComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly contratoService = inject(ContratoService);
   private readonly beneficiarioService = inject(BeneficiarioService);
+  private readonly contratoSeleccion = inject(ContratoSeleccionService);
   private readonly fb = inject(FormBuilder);
 
   private readonly AVATAR_COLORS = ['av-azul', 'av-verde', 'av-morado', 'av-amarillo'];
@@ -101,7 +103,7 @@ export class BeneficiariosComponent implements OnInit {
         this.parentescos.set(parentescos as Parentesco[]);
         const vigentes = (contratos as ContratoResponse[]).filter(c => c.estadoClave === 'VIGENTE' || c.activo);
         this.contratos.set(vigentes);
-        const inicial = vigentes[0] ?? null;
+        const inicial = this.contratoSeleccion.obtener(pid, vigentes);
         if (inicial) this.aplicarContrato(inicial);
         else this.loading.set(false);
       },
@@ -113,6 +115,7 @@ export class BeneficiariosComponent implements OnInit {
   seleccionarContrato(contratoId: number) {
     const sel = this.contratos().find(c => c.id === contratoId);
     if (!sel || sel.id === this.contrato()?.id) return;
+    this.contratoSeleccion.guardar(this.auth.currentUser()?.personaId ?? 0, sel.id);
     this.aplicarContrato(sel);
   }
 

@@ -11,6 +11,7 @@ import { UsuarioSocio } from '../../core/models/usuario.model';
 import { PanelDashboard, PanelFinanzas, ClienteResumen } from '../../core/models/panel.model';
 import { CatalogoArticulo, PlanTarifaRequest, TarifaPlan, TipoPlan, MUTUALISTA_MASCOTAS_BASICO, MUTUALISTA_MASCOTAS_DEFAULTS, CONDICIONES_MUTUALISTA_MASCOTAS } from '../../core/models/tarifa.model';
 import { ContratoResponse } from '../../core/models/contrato.model';
+import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 type Tab = 'operaciones' | 'finanzas' | 'dashboard' | 'tarifas';
 type TipoTarifa = TipoPlan;
@@ -26,6 +27,7 @@ export class PanelAdminComponent implements OnInit {
   private readonly usuarioService = inject(UsuarioService);
   private readonly tarifaService = inject(TarifaService);
   private readonly router = inject(Router);
+  private readonly contratoSeleccion = inject(ContratoSeleccionService);
 
   readonly tabActivo = signal<Tab>('dashboard');
   readonly tabs: { key: Tab; label: string; icon: string }[] = [
@@ -272,7 +274,8 @@ export class PanelAdminComponent implements OnInit {
       next: c => {
         const activos = c.filter(x => x.activo);
         this.contratosExistentes.set(activos);
-        this.contratoSeleccionadoId.set(activos[0]?.id ?? null);
+        const seleccionado = this.contratoSeleccion.obtener(cliente.personaId, activos);
+        this.contratoSeleccionadoId.set(seleccionado?.id ?? null);
         this.loadingContratosExistentes.set(false);
       },
       error: () => this.loadingContratosExistentes.set(false)
@@ -281,6 +284,8 @@ export class PanelAdminComponent implements OnInit {
 
   // Solo marca la selección; la navegación se integrará con los contratos oficiales.
   seleccionarContrato(contratoId: number) {
+    const cliente = this.clienteContratos();
+    if (cliente) this.contratoSeleccion.guardar(cliente.personaId, contratoId);
     this.contratoSeleccionadoId.set(contratoId);
   }
 

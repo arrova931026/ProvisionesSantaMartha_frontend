@@ -11,6 +11,7 @@ import { ContratoResponse, etiquetaFrecuenciaPago, esContratoMutualistaMascotas 
 import { MascotaContratoComponent } from '../../shared/mascota-contrato/mascota-contrato';
 import { BeneficiarioResponse } from '../../core/models/beneficiario.model';
 import { CobroProgramado } from '../../core/models/cobro.model';
+import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 @Component({
   selector: 'app-plan-funerario',
@@ -22,6 +23,7 @@ export class PlanFunerarioComponent implements OnInit, OnDestroy {
   readonly esMascotas = computed(() => esContratoMutualistaMascotas(this.contrato()));
   private readonly auth = inject(AuthService);
   private readonly contratoService = inject(ContratoService);
+  private readonly contratoSeleccion = inject(ContratoSeleccionService);
   private readonly cobroService = inject(CobroService);
 
   readonly contrato = signal<ContratoResponse | null>(null);
@@ -111,7 +113,7 @@ export class PlanFunerarioComponent implements OnInit, OnDestroy {
       catchError(() => of<ContratoResponse[]>([])),
       switchMap((contratos: ContratoResponse[]) => {
         this.contratos.set(contratos);
-        const activo = contratos.find(c => c.estadoClave === 'VIGENTE' || c.estadoClave === 'PENDIENTE' || c.activo) ?? contratos[0] ?? null;
+        const activo = this.contratoSeleccion.obtener(user.personaId, contratos);
         this.contrato.set(activo);
         if (!activo) return of({ benefs: [] as BeneficiarioResponse[], cobros: [] as CobroProgramado[] });
         return forkJoin({
@@ -133,6 +135,7 @@ export class PlanFunerarioComponent implements OnInit, OnDestroy {
   seleccionarContrato(contratoId: number) {
     const sel = this.contratos().find(c => c.id === contratoId);
     if (!sel) return;
+    this.contratoSeleccion.guardar(this.auth.currentUser()?.personaId ?? 0, sel.id);
     this.contrato.set(sel);
     forkJoin({
       benefs: esContratoMutualistaMascotas(sel) ? of([]) : this.contratoService.listarBeneficiarios(sel.id).pipe(catchError(() => of<BeneficiarioResponse[]>([]))),

@@ -15,6 +15,7 @@ import { forkJoin, of } from 'rxjs';
 import { switchMap, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
+import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 type OcrStep =
   'intro' | 'ine-frente' | 'ine-frente-camara' | 'ine-frente-preview' |
@@ -32,6 +33,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
   private readonly personaService = inject(PersonaService);
   private readonly contratoService = inject(ContratoService);
   private readonly beneficiarioService = inject(BeneficiarioService);
+  private readonly contratoSeleccion = inject(ContratoSeleccionService);
   private readonly http = inject(HttpClient);
   readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
@@ -192,7 +194,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
         this.persona.set(persona);
         const lista = contratos as ContratoResponse[];
         this.contratos.set(lista);
-        const activo = lista.find(c => c.estadoClave === 'VIGENTE' || c.activo) ?? lista[0] ?? null;
+        const activo = this.contratoSeleccion.obtener(pid, lista);
         this.contrato.set(activo);
         if (activo) {
           return this.beneficiarioService.listarPorContrato(activo.id).pipe(catchError(() => of([])));
@@ -219,6 +221,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
   seleccionarContrato(contratoId: number) {
     const sel = this.contratos().find(c => c.id === contratoId);
     if (!sel) return;
+    this.contratoSeleccion.guardar(this.auth.currentUser()?.personaId ?? 0, sel.id);
     this.contrato.set(sel);
     this.beneficiarioService.listarPorContrato(sel.id).pipe(catchError(() => of([])))
       .subscribe(benefs => this.beneficiarios.set(benefs as Beneficiario[]));

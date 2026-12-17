@@ -12,6 +12,7 @@ import { MascotaContratoComponent } from '../../shared/mascota-contrato/mascota-
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
+import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 @Component({
   selector: 'app-cobros',
@@ -23,6 +24,7 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
   readonly esMascotas = computed(() => esContratoMutualistaMascotas(this.contratoActivo()));
   private readonly cobroService = inject(CobroService);
   private readonly contratoService = inject(ContratoService);
+  private readonly contratoSeleccion = inject(ContratoSeleccionService);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -185,7 +187,7 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
     this.contratoService.listarPorPersona(personaId).subscribe({
       next: contratos => {
         this.contratos.set(contratos);
-        const activo = contratos.find(c => c.activo) ?? contratos[0] ?? null;
+        const activo = this.contratoSeleccion.obtener(personaId, contratos);
         this.contratoActivo.set(activo);
         if (activo) {
           this.cargarCobros(activo.id);
@@ -217,6 +219,10 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
   seleccionarContrato(contratoId: number) {
     const sel = this.contratos().find(c => c.id === contratoId);
     if (!sel) return;
+    const personaId = this.soloLectura()
+      ? Number(this.route.snapshot.queryParamMap.get('personaId'))
+      : (this.authService.currentUser()?.personaId ?? 0);
+    this.contratoSeleccion.guardar(personaId, sel.id);
     this.contratoActivo.set(sel);
     this.cargarCobros(sel.id);
   }
