@@ -414,6 +414,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
     this.errorDoc.set('');
     this.modalDocAbierto.set(true);
+    if (this.isMobile && clave === 'INE') void this.iniciarCamaraDoc();
   }
 
   cerrarModalDoc() {
@@ -541,6 +542,13 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       this.streamDoc = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
       });
+      const videoTrack = this.streamDoc.getVideoTracks()[0];
+      if (this.isMobile && videoTrack) {
+        const capabilities = videoTrack.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+        if (capabilities?.focusMode?.includes('continuous')) {
+          await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
+        }
+      }
       // assigned via viewchild if needed; for simplicity use a named video elem in template
       const video = document.getElementById('docVideo') as HTMLVideoElement;
       if (video) {
