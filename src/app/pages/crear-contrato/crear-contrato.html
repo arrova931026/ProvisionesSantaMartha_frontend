@@ -160,8 +160,8 @@
         <div class="wc-header">
           <i class="bi bi-folder2-open wc-icon"></i>
           <div>
-            <h2>Documentos del titular</h2>
-            <p>Requeridos para Mutualista y Previsión de Humanos; no se solicitan para Mascotas.</p>
+            <h2>Documento del titular</h2>
+            <p>Requerido para la contratación de un plan funerario.</p>
           </div>
         </div>
 
@@ -191,6 +191,87 @@
             </div>
           }
         </div>
+
+        @if (ineStage() === 'processing') {
+          <div class="ine-processing" role="status" aria-live="polite">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span>Extrayendo Información</span>
+          </div>
+        }
+
+        @if (ineStage() === 'rejected') {
+          <div class="ine-result-alert" role="alert">
+            <div class="ine-result-alert-text">
+              <i class="bi bi-exclamation-circle-fill"></i>
+              <span>{{ ineMessage() }}</span>
+            </div>
+            <button type="button" class="btn-secundario" (click)="repetirEscaneoIne()">
+              <i class="bi bi-arrow-repeat me-1"></i>Repetir captura
+            </button>
+          </div>
+        }
+
+        @if (ineStage() === 'review' || ineStage() === 'saved') {
+          <section class="ine-result" aria-labelledby="ine-result-title">
+            <div class="ine-result-heading">
+              <div>
+                <h3 id="ine-result-title">Información extraída</h3>
+                <p>Revisa y corrige los campos antes de guardar la credencial.</p>
+              </div>
+              @if (ineStage() === 'saved') {
+                <span class="ine-saved-badge"><i class="bi bi-check-circle-fill"></i>INE guardada</span>
+              }
+            </div>
+
+            @if (ineResult()?.status === 'INCOMPLETE_DATA') {
+              <div class="ine-review-note"><i class="bi bi-exclamation-triangle-fill"></i>Algunos datos no fueron legibles. Revísalos; no se completó información automáticamente.</div>
+            }
+
+            <div class="ine-result-grid">
+              <label class="ine-result-field" [class.needs-review]="ineResult()?.fieldsToReview?.includes('fullName')">
+                <span>Nombre completo</span>
+                <input type="text" autocomplete="name" [value]="ineData().fullName" (input)="actualizarDatoIne('fullName', $event)" />
+              </label>
+              <label class="ine-result-field" [class.needs-review]="ineResult()?.fieldsToReview?.includes('address')">
+                <span>Domicilio</span>
+                <input type="text" autocomplete="street-address" [value]="ineData().address" (input)="actualizarDatoIne('address', $event)" />
+              </label>
+              <label class="ine-result-field" [class.needs-review]="ineResult()?.fieldsToReview?.includes('birthDate')">
+                <span>Fecha de nacimiento</span>
+                <input type="date" [value]="ineData().birthDate" (input)="actualizarDatoIne('birthDate', $event)" />
+              </label>
+              <label class="ine-result-field" [class.needs-review]="ineResult()?.fieldsToReview?.includes('curp')">
+                <span>CURP</span>
+                <input type="text" maxlength="18" autocapitalize="characters" [value]="ineData().curp" (input)="actualizarDatoIne('curp', $event)" />
+              </label>
+            </div>
+
+            @if (ineResult()?.warnings?.length) {
+              <ul class="ine-warnings">
+                @for (warning of ineResult()?.warnings ?? []; track warning) {
+                  <li>{{ warning }}</li>
+                }
+              </ul>
+            }
+            @if (ineMessage()) {
+              <p class="ine-save-error" role="alert">{{ ineMessage() }}</p>
+            }
+            <div class="ine-result-actions">
+              <button type="button" class="btn-secundario" (click)="repetirEscaneoIne()">
+                <i class="bi bi-arrow-repeat me-1"></i>Repetir captura
+              </button>
+              @if (ineStage() === 'review') {
+                <button type="button" class="btn-primario" (click)="guardarIne()" [disabled]="ineSaving() || !ineResult()?.scanToken">
+                  @if (ineSaving()) {
+                    <span class="spinner-border spinner-border-sm me-1"></span>Guardando...
+                  } @else {
+                    <i class="bi bi-cloud-upload me-1"></i>Guardar INE
+                  }
+                </button>
+              }
+            </div>
+          </section>
+        }
 
         @if (!todosDocsSubidos()) {
           <p class="docs-nota">
@@ -735,42 +816,20 @@
       <div class="dm-error"><i class="bi bi-exclamation-triangle me-1"></i>{{ errorDoc() }}</div>
     }
 
-    <!-- INE: indicador de pasos -->
-    @if (modalDocClave() === 'INE') {
-      <div class="ine-stepper">
-        <div class="ine-step-item" [class.active]="ineStep() >= 1" [class.done]="ineStep() > 1">
-          <div class="ine-step-num">
-            @if (ineStep() > 1) { <i class="bi bi-check-lg"></i> } @else { 1 }
-          </div>
-          <span>Frente</span>
-        </div>
-        <div class="ine-step-line" [class.done]="ineStep() > 1"></div>
-        <div class="ine-step-item" [class.active]="ineStep() >= 2">
-          <div class="ine-step-num">2</div>
-          <span>Reverso</span>
-        </div>
-      </div>
-    }
-
     <!-- Opciones -->
     @if (modoModalDoc() === 'opciones') {
       @if (modalDocClave() === 'INE') {
         <p class="ine-lado-hint">
-          @if (ineStep() === 1) {
-            <i class="bi bi-front me-1"></i>Fotografía el <strong>frente</strong> de tu credencial
-          } @else {
-            <i class="bi bi-back me-1"></i>Ahora fotografía el <strong>reverso</strong> de tu credencial
-          }
+          <i class="bi bi-front me-1"></i>Captura o selecciona el <strong>anverso</strong> de tu credencial.
         </p>
-        @if (ineStep() === 2 && ineFrentePreviewUrl()) {
-          <div class="ine-ref-wrap">
-            <span class="ine-ref-label"><i class="bi bi-check-circle-fill me-1"></i>Frente capturado</span>
-            <img [src]="ineFrentePreviewUrl()!" alt="Frente INE" class="ine-ref-img">
-          </div>
-        }
       }
       @if (isMobile) {
         <div class="dm-opciones">
+          @if (modalDocClave() === 'INE') {
+            <button type="button" class="dm-btn-opcion" (click)="iniciarCamaraDoc()">
+              <i class="bi bi-camera-video"></i><span>Abrir cámara con guía</span>
+            </button>
+          }
           <label class="dm-btn-opcion">
             <i class="bi bi-camera"></i>
             <span>Tomar Foto</span>
@@ -784,6 +843,11 @@
         </div>
       } @else {
         <div class="dm-opciones dm-opciones-solo">
+          @if (modalDocClave() === 'INE') {
+            <button type="button" class="dm-btn-opcion" (click)="iniciarCamaraDoc()">
+              <i class="bi bi-camera-video"></i><span>Abrir cámara con guía</span>
+            </button>
+          }
           <label class="dm-btn-opcion">
             <i class="bi bi-folder2-open"></i>
             <span>Examinar Archivo</span>
@@ -793,20 +857,75 @@
       }
     }
 
+    @if (modoModalDoc() === 'camara') {
+      <div class="ine-camera-panel">
+        <div class="ine-camera-stage">
+          <video id="docVideo" autoplay playsinline class="dm-video"></video>
+          @if (!ineFrameAnalysis()?.detected) {
+            <div class="ine-camera-guide" [class.ready]="ineFrameAnalysis()?.ready"></div>
+          }
+          @if (ineFrameAnalysis()?.detected) {
+            <svg class="ine-camera-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
+            </svg>
+          }
+        </div>
+        <p class="ine-scanner-hint" [class.ready]="ineFrameAnalysis()?.ready">
+          {{ ineFrameAnalysis()?.hint ?? 'Alinea el anverso dentro de la guía horizontal.' }}
+        </p>
+        <div class="dm-preview-actions">
+          <button type="button" class="btn-secundario" (click)="cerrarCapturaCamaraDoc()">Cancelar</button>
+          <button type="button" class="btn-primario" (click)="capturarFotoDoc()">
+            <i class="bi bi-camera me-1"></i>Capturar
+          </button>
+        </div>
+      </div>
+    }
+
     <!-- Editar imagen -->
     @if (modoModalDoc() === 'editar') {
       <div class="dm-editar">
-        <p class="dm-edit-hint"><i class="bi bi-crop me-1"></i>Arrastra las esquinas o bordes para recortar</p>
-        <div class="dm-edit-canvas-wrap">
-          <canvas id="docEditCanvas" class="dm-edit-canvas"
-                  [style.cursor]="cropCursor()"
-                  (pointerdown)="cropPointerDown($event)"
-                  (pointermove)="cropPointerMove($event)"
-                  (pointerup)="cropPointerUp($event)"
-                  (pointercancel)="cropPointerUp($event)"></canvas>
-        </div>
+        @if (modalDocClave() === 'INE') {
+          <p class="dm-edit-hint"><i class="bi bi-crop me-1"></i>Ajusta las cuatro esquinas si la detección no coincide con la credencial.</p>
+          @if (docPreviewUrl()) {
+            <div class="ine-editor-scroll">
+              <div class="ine-editor-stage">
+                <img [src]="docPreviewUrl()" alt="Anverso de la credencial" class="ine-editor-image">
+                @if (ineCorners().length === 4) {
+                  <svg class="ine-editor-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
+                  </svg>
+                  @for (corner of ineCorners(); track $index) {
+                    <button type="button" class="ine-corner-handle"
+                            [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100"
+                            [attr.aria-label]="'Mover esquina ' + ($index + 1)"
+                            (pointerdown)="moverEsquinaIne($index, $event)"
+                            (pointermove)="moverEsquinaIne($index, $event)"
+                            (pointerup)="moverEsquinaIne($index, $event)"
+                            (pointercancel)="moverEsquinaIne($index, $event)"></button>
+                  }
+                }
+              </div>
+            </div>
+          }
+          @if (ineDetecting()) {
+            <p class="ine-scanner-hint"><span class="spinner-border spinner-border-sm me-2"></span>Analizando el encuadre...</p>
+          } @else if (ineFrameAnalysis()) {
+            <p class="ine-scanner-hint" [class.ready]="ineFrameAnalysis()?.ready">{{ ineFrameAnalysis()?.hint }}</p>
+          }
+        } @else {
+          <p class="dm-edit-hint"><i class="bi bi-crop me-1"></i>Arrastra las esquinas o bordes para recortar</p>
+          <div class="dm-edit-canvas-wrap">
+            <canvas id="docEditCanvas" class="dm-edit-canvas"
+                    [style.cursor]="cropCursor()"
+                    (pointerdown)="cropPointerDown($event)"
+                    (pointermove)="cropPointerMove($event)"
+                    (pointerup)="cropPointerUp($event)"
+                    (pointercancel)="cropPointerUp($event)"></canvas>
+          </div>
+        }
         <div class="dm-edit-tools">
-          <button type="button" class="btn-rotar" (click)="rotarDocumento()">
+          <button type="button" class="btn-rotar" (click)="modalDocClave() === 'INE' ? rotarIne() : rotarDocumento()" [disabled]="ineDetecting() || ineRectifying()">
             <i class="bi bi-arrow-clockwise"></i> Rotar 90°
           </button>
         </div>
@@ -815,10 +934,10 @@
             <i class="bi bi-arrow-left me-1"></i>Cancelar
           </button>
           <button class="btn-primario" (click)="aplicarEdicionDoc()">
-            @if (modalDocClave() === 'INE' && ineStep() === 1) {
-              <i class="bi bi-check2 me-1"></i>Usar frente →
+            @if (ineRectifying()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>Corrigiendo...
             } @else {
-              <i class="bi bi-check2 me-1"></i>Usar imagen
+              <i class="bi bi-check2 me-1"></i>{{ modalDocClave() === 'INE' ? 'Usar anverso' : 'Usar imagen' }}
             }
           </button>
         </div>
@@ -828,18 +947,7 @@
     <!-- Preview -->
     @if (modoModalDoc() === 'preview') {
       <div class="dm-preview">
-        @if (modalDocClave() === 'INE' && ineFrentePreviewUrl()) {
-          <div class="ine-preview-dual">
-            <div class="ine-preview-side">
-              <span class="ine-side-label">Frente</span>
-              <img [src]="ineFrentePreviewUrl()!" alt="Frente INE" class="ine-preview-half">
-            </div>
-            <div class="ine-preview-side">
-              <span class="ine-side-label">Reverso</span>
-              <img [src]="docPreviewUrl()!" alt="Reverso INE" class="ine-preview-half">
-            </div>
-          </div>
-        } @else if (docPreviewUrl()) {
+        @if (docPreviewUrl()) {
           <img [src]="docPreviewUrl()" alt="Vista previa" class="dm-preview-img">
         } @else {
           <div class="dm-pdf-icon">
@@ -855,8 +963,10 @@
           } @else {
             <button class="btn-secundario" (click)="modoModalDoc.set('opciones')">Cambiar</button>
           }
-          <button class="btn-primario" (click)="confirmarSubidaDoc()" [disabled]="subiendoDoc()">
-            @if (subiendoDoc()) {
+          <button class="btn-primario" (click)="confirmarSubidaDoc()" [disabled]="subiendoDoc() || ineRectifying()">
+            @if (modalDocClave() === 'INE') {
+              <i class="bi bi-search me-1"></i>Extraer información
+            } @else if (subiendoDoc()) {
               <span class="spinner-border spinner-border-sm me-1"></span>Subiendo...
             } @else {
               <i class="bi bi-cloud-upload me-1"></i>Confirmar
@@ -1347,23 +1457,7 @@
 .dm-pdf-icon span { font-size: 0.85rem; color: #495057; }
 .dm-preview-actions { display: flex; gap: 12px; justify-content: center; }
 .dm-editar .dm-preview-actions { position: sticky; bottom: 0; background: #fff; padding-top: 10px; z-index: 2; box-shadow: 0 -4px 12px rgba(0,0,0,0.06); }
-.ine-stepper { display:flex; align-items:center; gap:0; margin-bottom:14px; justify-content:center; }
-.ine-step-item { display:flex; flex-direction:column; align-items:center; gap:3px; }
-.ine-step-num { width:26px; height:26px; border-radius:50%; border:2px solid #dee2e6; background:#fff; color:#adb5bd; font-weight:700; font-size:0.78rem; display:flex; align-items:center; justify-content:center; transition:all .2s; }
-.ine-step-item.active .ine-step-num { border-color:var(--azul-principal,#1e6fa3); background:var(--azul-principal,#1e6fa3); color:#fff; }
-.ine-step-item.done .ine-step-num { border-color:#28a745; background:#28a745; color:#fff; }
-.ine-step-item > span { font-size:0.66rem; color:#adb5bd; font-weight:500; }
-.ine-step-item.active > span, .ine-step-item.done > span { color:var(--azul-principal,#1e6fa3); }
-.ine-step-line { width:36px; height:2px; background:#dee2e6; margin:0 8px 16px; transition:background .2s; }
-.ine-step-line.done { background:#28a745; }
 .ine-lado-hint { font-size:0.82rem; color:#495057; text-align:center; margin-bottom:12px; padding:8px 12px; background:#f8f9fa; border-radius:8px; }
-.ine-ref-wrap { text-align:center; margin-bottom:12px; }
-.ine-ref-label { font-size:0.72rem; color:#28a745; font-weight:600; display:block; margin-bottom:4px; }
-.ine-ref-img { max-width:100%; max-height:72px; border-radius:6px; border:1px solid #dee2e6; object-fit:cover; }
-.ine-preview-dual { display:flex; gap:10px; margin-bottom:14px; }
-.ine-preview-side { flex:1; text-align:center; }
-.ine-side-label { font-size:0.72rem; font-weight:600; color:#6c757d; display:block; margin-bottom:4px; }
-.ine-preview-half { width:100%; max-height:150px; object-fit:cover; border-radius:8px; border:1px solid #dee2e6; }
 .dm-opciones-solo { grid-template-columns: 1fr; max-width: 220px; margin: 0 auto; }
 .dm-editar { display: flex; flex-direction: column; gap: 14px; }
 .dm-edit-hint { font-size: 0.8rem; color: #6c757d; margin: 0; text-align: center; }

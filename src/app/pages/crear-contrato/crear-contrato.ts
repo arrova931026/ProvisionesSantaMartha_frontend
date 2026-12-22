@@ -10,6 +10,9 @@ import { ContratoService } from '../../core/services/contrato.service';
 import { DocumentoService } from '../../core/services/documento.service';
 import { PersonaResponse } from '../../core/models/persona.model';
 import { DocumentosPendientesResponse } from '../../core/models/documento.model';
+import { IneFrameAnalysis, IneScanResponse, IneScannerPoint } from '../../core/models/ine-scan.model';
+import { IneImageScannerService } from '../../core/services/ine-image-scanner.service';
+import { IneOcrService } from '../../core/services/ine-ocr.service';
 import { environment } from '../../../environments/environment';
 import { TipoPlan, CONDICIONES_MUTUALISTA_MASCOTAS } from '../../core/models/tarifa.model';
 import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
@@ -58,6 +61,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   private readonly personaService = inject(PersonaService);
   private readonly contratoService = inject(ContratoService);
   private readonly documentoService = inject(DocumentoService);
+  private readonly ineOcrService = inject(IneOcrService);
+  private readonly ineImageScanner = inject(IneImageScannerService);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
 
@@ -92,10 +97,10 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   // ── Paso 1: documentos ──
   readonly docs = signal<DocTipo[]>([
     { clave: 'INE',             etiqueta: 'Credencial INE / IFE',              subido: false },
-    { clave: 'CURP',            etiqueta: 'CURP',                               subido: false },
+    /*{ clave: 'CURP',            etiqueta: 'CURP',                               subido: false },
     { clave: 'COMPROBANTE_DOM', etiqueta: 'Comprobante de domicilio',           subido: false },
     { clave: 'ACTA_NAC',        etiqueta: 'Acta de nacimiento',                 subido: false },
-    { clave: 'RFC',             etiqueta: 'RFC / Constancia fiscal',            subido: false },
+    { clave: 'RFC',             etiqueta: 'RFC / Constancia fiscal',            subido: false },*/
   ]);
 
   // modal de carga de documento
@@ -118,9 +123,20 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   readonly docImgData = signal<string | null>(null);
   readonly docRotacion = signal(0);
   readonly cropCursor = signal<string>('default');
-  readonly ineStep = signal<1 | 2>(1);
-  readonly ineFrentePreviewUrl = signal<string | null>(null);
-  private _ineFrenteFile: File | null = null;
+  readonly ineStage = signal<'idle' | 'processing' | 'review' | 'rejected' | 'saved'>('idle');
+  readonly ineResult = signal<IneScanResponse | null>(null);
+  readonly ineData = signal({ fullName: '', address: '', birthDate: '', curp: '' });
+  readonly ineMessage = signal('');
+  readonly ineSaving = signal(false);
+  readonly ineRectifying = signal(false);
+  readonly ineDetecting = signal(false);
+  readonly ineFrameAnalysis = signal<IneFrameAnalysis | null>(null);
+  readonly ineCorners = signal<IneScannerPoint[]>([]);
+  private ineSourceFile: File | null = null;
+  private ineStoredFile: File | null = null;
+  private draggedIneCorner: number | null = null;
+  private ineCameraScanTimer: ReturnType<typeof setInterval> | null = null;
+  private ineCameraScanBusy = false;
   private _cropNorm = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
   private _cropDragHandle: string | null = null;
   private _cropDragStart = { x: 0, y: 0 };
@@ -387,9 +403,14 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     this.docRotacion.set(0);
     this._cropNorm = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
     if (clave === 'INE') {
-      this.ineStep.set(1);
-      this._ineFrenteFile = null;
-      this.ineFrentePreviewUrl.set(null);
+      this.ineStage.set('idle');
+      this.ineResult.set(null);
+      this.ineData.set({ fullName: '', address: '', birthDate: '', curp: '' });
+      this.ineMessage.set('');
+      this.ineStoredFile = null;
+      this.ineSourceFile = null;
+      this.ineFrameAnalysis.set(null);
+      this.ineCorners.set([]);
     }
     this.errorDoc.set('');
     this.modalDocAbierto.set(true);
@@ -398,6 +419,10 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   cerrarModalDoc() {
     this.modalDocAbierto.set(false);
     this.detenerCamaraDoc();
+    this.ineImageScanner.liberar();
+    const previewUrl = this.docPreviewUrl();
+    if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+    this.docPreviewUrl.set(null);
   }
 
   seleccionarArchivoDoc(event: Event) {
@@ -405,6 +430,18 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    if (this.modalDocClave() === 'INE') {
+      if (!file.type.startsWith('image/')) {
+        this.errorDoc.set('Selecciona una fotografía JPG o PNG del frente de la credencial.');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        this.errorDoc.set('La imagen supera el tamaño máximo de 15 MB.');
+        return;
+      }
+      void this.prepararImagenIne(file);
+      return;
+    }
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
     if (!allowed.includes(file.type)) {
       this.errorDoc.set('Solo se permiten imágenes (JPG, PNG, WEBP) o PDF.');
@@ -433,17 +470,115 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
   }
 
+  private async prepararImagenIne(file: File) {
+    this.errorDoc.set('');
+    this.ineSourceFile = file;
+    this.docArchivoSeleccionado = null;
+    const previewUrl = this.docPreviewUrl();
+    if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+    this.docPreviewUrl.set(URL.createObjectURL(file));
+    this.ineFrameAnalysis.set(null);
+    this.ineCorners.set([]);
+    this.ineDetecting.set(true);
+    this.modoModalDoc.set('editar');
+    try {
+      const analysis = await this.ineImageScanner.analizar(file);
+      this.ineFrameAnalysis.set(analysis);
+      this.ineCorners.set(analysis.corners);
+    } catch (error) {
+      this.errorDoc.set(error instanceof Error ? error.message : 'No se pudo analizar la fotografía.');
+    } finally {
+      this.ineDetecting.set(false);
+    }
+  }
+
+  async rotarIne() {
+    if (!this.ineSourceFile) return;
+    this.ineDetecting.set(true);
+    this.errorDoc.set('');
+    try {
+      const rotated = await this.ineImageScanner.rotar(this.ineSourceFile, 90);
+      await this.prepararImagenIne(rotated);
+    } catch {
+      this.errorDoc.set('No se pudo rotar la fotografía.');
+    } finally {
+      this.ineDetecting.set(false);
+    }
+  }
+
+  moverEsquinaIne(index: number, event: PointerEvent) {
+    if (event.type === 'pointerdown') {
+      this.draggedIneCorner = index;
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      event.preventDefault();
+    }
+    if (event.type === 'pointerup' || event.type === 'pointercancel') {
+      this.draggedIneCorner = null;
+      return;
+    }
+    if (this.draggedIneCorner === null) return;
+    const stage = (event.currentTarget as HTMLElement).closest('.ine-editor-stage') as HTMLElement | null;
+    const rect = stage?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+    const point = {
+      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+    };
+    this.ineCorners.update(corners => corners.map((corner, cornerIndex) =>
+      cornerIndex === this.draggedIneCorner ? point : corner));
+    this.ineFrameAnalysis.update(analysis => analysis
+      ? { ...analysis, ready: false, hint: 'Encuadre ajustado manualmente. Revisa las cuatro esquinas.' }
+      : analysis);
+  }
+
+  inePolygonPoints(): string {
+    return this.ineCorners().map(point => `${point.x * 100},${point.y * 100}`).join(' ');
+  }
+
   async iniciarCamaraDoc() {
     this.modoModalDoc.set('camara');
     try {
-      this.streamDoc = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      this.streamDoc = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
       // assigned via viewchild if needed; for simplicity use a named video elem in template
       const video = document.getElementById('docVideo') as HTMLVideoElement;
-      if (video) { video.srcObject = this.streamDoc; video.play(); }
+      if (video) {
+        video.srcObject = this.streamDoc;
+        await video.play();
+        if (this.modalDocClave() === 'INE') {
+          this.ineCameraScanTimer = setInterval(() => void this.analizarFrameCamaraIne(video), 800);
+        }
+      }
     } catch {
       this.errorDoc.set('No se pudo acceder a la cámara.');
       this.modoModalDoc.set('opciones');
     }
+  }
+
+  private async analizarFrameCamaraIne(video: HTMLVideoElement) {
+    if (this.ineCameraScanBusy || video.videoWidth === 0 || video.videoHeight === 0) return;
+    this.ineCameraScanBusy = true;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1200 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(async blob => {
+      try {
+        if (!blob || this.modoModalDoc() !== 'camara') return;
+        const frame = new File([blob], 'ine-camera-frame.jpg', { type: 'image/jpeg' });
+        const analysis = await this.ineImageScanner.analizar(frame);
+        if (this.modoModalDoc() === 'camara') {
+          this.ineFrameAnalysis.set(analysis);
+          this.ineCorners.set(analysis.corners);
+        }
+      } catch {
+        this.ineFrameAnalysis.set(null);
+      } finally {
+        this.ineCameraScanBusy = false;
+      }
+    }, 'image/jpeg', 0.82);
   }
 
   capturarFotoDoc() {
@@ -456,6 +591,10 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     canvas.toBlob(blob => {
       if (!blob) return;
       const file = new File([blob], `${this.modalDocClave()}.jpg`, { type: 'image/jpeg' });
+      if (this.modalDocClave() === 'INE') {
+        void this.prepararImagenIne(file);
+        return;
+      }
       this.docArchivoSeleccionado = file;
       this.docPreviewUrl.set(URL.createObjectURL(blob));
       this.modoModalDoc.set('preview');
@@ -463,8 +602,19 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   private detenerCamaraDoc() {
+    if (this.ineCameraScanTimer) {
+      clearInterval(this.ineCameraScanTimer);
+      this.ineCameraScanTimer = null;
+    }
     this.streamDoc?.getTracks().forEach(t => t.stop());
+    const video = document.getElementById('docVideo') as HTMLVideoElement | null;
+    if (video) video.srcObject = null;
     this.streamDoc = null;
+  }
+
+  cerrarCapturaCamaraDoc() {
+    this.detenerCamaraDoc();
+    this.modoModalDoc.set('opciones');
   }
 
   // ── Edición de imagen del documento ──────────────────────────────────────────────
@@ -666,6 +816,19 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   aplicarEdicionDoc() {
+    if (this.modalDocClave() === 'INE') {
+      if (!this.ineSourceFile || this.ineCorners().length !== 4) return;
+      this.ineRectifying.set(true);
+      this.errorDoc.set('');
+      this.ineImageScanner.rectificar(this.ineSourceFile, this.ineCorners()).then(file => {
+        this.docArchivoSeleccionado = file;
+        this.docPreviewUrl.set(URL.createObjectURL(file));
+        this.modoModalDoc.set('preview');
+      }).catch(() => {
+        this.errorDoc.set('No se pudo recortar la credencial. Ajusta las esquinas e inténtalo otra vez.');
+      }).finally(() => this.ineRectifying.set(false));
+      return;
+    }
     const img = this._docImgEl;
     if (!img) return;
 
@@ -704,48 +867,26 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     outCanvas.toBlob(blob => {
       if (!blob) return;
       const file = new File([blob], `${this.modalDocClave()}.jpg`, { type: 'image/jpeg' });
-      // INE paso 1: guardar frente y pasar a captura de reverso
-      if (this.modalDocClave() === 'INE' && this.ineStep() === 1) {
-        this._ineFrenteFile = file;
-        this.ineFrentePreviewUrl.set(outCanvas.toDataURL('image/jpeg', 0.92));
-        this.docImgData.set(null);
-        this._docImgEl = null;
-        this.docRotacion.set(0);
-        this._cropNorm = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
-        this.ineStep.set(2);
-        this.modoModalDoc.set('opciones');
-      } else {
-        this.docArchivoSeleccionado = file;
-        this.docPreviewUrl.set(outCanvas.toDataURL('image/jpeg', 0.92));
-        this.modoModalDoc.set('preview');
-      }
+      this.docArchivoSeleccionado = file;
+      this.docPreviewUrl.set(outCanvas.toDataURL('image/jpeg', 0.92));
+      this.modoModalDoc.set('preview');
     }, 'image/jpeg', 0.92);
   }
 
   confirmarSubidaDoc() {
+    if (!this.docArchivoSeleccionado) return;
+    if (this.modalDocClave() === 'INE') {
+      const file = this.docArchivoSeleccionado;
+      this.ineStoredFile = file;
+      this.cerrarModalDoc();
+      this.procesarIne(file);
+      return;
+    }
     const pid = this.auth.currentUser()?.personaId;
-    if (!pid || !this.docArchivoSeleccionado) return;
+    if (!pid) return;
     this.subiendoDoc.set(true);
     this.errorDoc.set('');
     const clave = this.modalDocClave();
-
-    // INE: combinar frente y reverso en una sola imagen y subir como 'INE'
-    if (clave === 'INE' && this._ineFrenteFile) {
-      this._combinarINE(this._ineFrenteFile, this.docArchivoSeleccionado!).then(combined => {
-        this.documentoService.subirDocumento(pid, 'INE', combined).subscribe({
-          next: () => {
-            this.docs.update(list => list.map(d => d.clave === 'INE' ? { ...d, subido: true } : d));
-            this.subiendoDoc.set(false);
-            this.cerrarModalDoc();
-          },
-          error: (err) => {
-            this.errorDoc.set(err?.error?.mensaje ?? 'Error al subir la credencial.');
-            this.subiendoDoc.set(false);
-          }
-        });
-      });
-      return;
-    }
 
     this.documentoService.subirDocumento(pid, clave, this.docArchivoSeleccionado).subscribe({
       next: () => {
@@ -759,30 +900,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
         this.errorDoc.set(err?.error?.mensaje ?? 'Error al subir el documento.');
         this.subiendoDoc.set(false);
       }
-    });
-  }
-
-  private _combinarINE(frente: File, reverso: File): Promise<File> {
-    const cargar = (f: File) => new Promise<HTMLImageElement>(res => {
-      const img = new Image();
-      const url = URL.createObjectURL(f);
-      img.onload = () => { URL.revokeObjectURL(url); res(img); };
-      img.src = url;
-    });
-    return Promise.all([cargar(frente), cargar(reverso)]).then(([imgF, imgR]) => {
-      const GAP = 12;
-      const w = Math.max(imgF.naturalWidth, imgR.naturalWidth);
-      const h = imgF.naturalHeight + GAP + imgR.naturalHeight;
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(imgF, Math.round((w - imgF.naturalWidth) / 2), 0);
-      ctx.drawImage(imgR, Math.round((w - imgR.naturalWidth) / 2), imgF.naturalHeight + GAP);
-      return new Promise<File>(res =>
-        canvas.toBlob(b => res(new File([b!], 'INE.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.92)
-      );
     });
   }
 
@@ -965,6 +1082,94 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     if (this.isMobile) {
       setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
     }
+  }
+
+  private procesarIne(file: File) {
+    const personaId = this.persona()?.id;
+    if (!personaId) {
+      this.ineStage.set('rejected');
+      this.ineMessage.set('No se encontró el expediente para asociar la credencial.');
+      return;
+    }
+    this.ineStage.set('processing');
+    this.ineMessage.set('');
+    this.ineResult.set(null);
+    this.ineOcrService.escanearAnverso(file, personaId).subscribe({
+      next: result => {
+        this.ineResult.set(result);
+        if (result.status === 'VALID_INE' || result.status === 'INCOMPLETE_DATA') {
+          this.ineData.set({
+            fullName: result.fullName ?? '',
+            address: result.address ?? '',
+            birthDate: result.birthDate ?? '',
+            curp: result.curp ?? ''
+          });
+          this.ineStage.set('review');
+          return;
+        }
+        this.ineStage.set('rejected');
+        this.ineMessage.set(this.mensajeEstadoIne(result.status));
+      },
+      error: () => {
+        this.ineResult.set({
+          status: 'PROCESSING_ERROR', classificationConfidence: 0,
+          fullName: null, address: null, birthDate: null, curp: null,
+          fieldConfidence: {}, fieldsToReview: [], warnings: [], scanToken: null
+        });
+        this.ineStage.set('rejected');
+        this.ineMessage.set(this.mensajeEstadoIne('PROCESSING_ERROR'));
+      }
+    });
+  }
+
+  private mensajeEstadoIne(status: IneScanResponse['status']): string {
+    switch (status) {
+      case 'INVALID_DOCUMENT':
+        return 'El documento proporcionado no corresponde a una credencial INE. Por favor, captura o selecciona una imagen válida.';
+      case 'LOW_IMAGE_QUALITY':
+        return 'La imagen tiene poca calidad. Limpia la cámara, mejora la iluminación y captura una nueva fotografía.';
+      case 'UNSUPPORTED_INE_MODEL':
+        return 'Se reconoció una credencial INE, pero este modelo no es compatible. Intenta con otra imagen del anverso.';
+      case 'DOCUMENT_UNCERTAIN':
+        return 'No se pudo identificar el documento por su calidad. Captura una nueva fotografía.';
+      default:
+        return 'No se pudo procesar la credencial. Intenta de nuevo.';
+    }
+  }
+
+  repetirEscaneoIne() {
+    this.ineStage.set('idle');
+    this.ineResult.set(null);
+    this.ineMessage.set('');
+    this.ineStoredFile = null;
+    this.abrirModalDoc('INE', 'Credencial INE / IFE');
+  }
+
+  guardarIne() {
+    const personaId = this.persona()?.id;
+    const file = this.ineStoredFile;
+    const scanToken = this.ineResult()?.scanToken;
+    if (!personaId || !file || !scanToken
+        || !['VALID_INE', 'INCOMPLETE_DATA'].includes(this.ineResult()?.status ?? '')) return;
+
+    this.ineSaving.set(true);
+    this.ineMessage.set('');
+    this.documentoService.subirDocumento(personaId, 'INE', file, scanToken).subscribe({
+      next: () => {
+        this.docs.update(list => list.map(doc => doc.clave === 'INE' ? { ...doc, subido: true } : doc));
+        this.ineStage.set('saved');
+        this.ineSaving.set(false);
+      },
+      error: () => {
+        this.ineSaving.set(false);
+        this.ineMessage.set('No se pudo guardar la credencial. Tus datos extraídos siguen disponibles; inténtalo de nuevo.');
+      }
+    });
+  }
+
+  actualizarDatoIne(field: keyof ReturnType<typeof this.ineData>, event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    this.ineData.update(data => ({ ...data, [field]: value }));
   }
 
   irPaso3() {
