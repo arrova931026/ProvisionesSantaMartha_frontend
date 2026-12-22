@@ -554,7 +554,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       if (video) {
         video.srcObject = this.streamDoc;
         await video.play();
-        if (this.isMobile) this.ajustarEncuadreCamaraIne(video);
         if (this.modalDocClave() === 'INE') {
           this.ineCameraScanTimer = setInterval(() => void this.analizarFrameCamaraIne(video), 800);
         }
@@ -565,26 +564,46 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
   }
 
-  private ajustarEncuadreCamaraIne(video: HTMLVideoElement) {
-    const stage = video.parentElement;
-    const panelWidth = stage?.parentElement?.clientWidth ?? 0;
-    if (!stage || !panelWidth || !video.videoWidth || !video.videoHeight) return;
+  private crearEncuadreCamaraIne(
+    video: HTMLVideoElement,
+    maxDimension?: number,
+    encuadreHorizontal = this.isMobile
+  ): HTMLCanvasElement {
+    const sourceWidth = video.videoWidth;
+    const sourceHeight = video.videoHeight;
+    const targetAspect = 1.586;
+    let cropX = 0;
+    let cropY = 0;
+    let cropWidth = sourceWidth;
+    let cropHeight = sourceHeight;
 
-    const aspectRatio = video.videoWidth / video.videoHeight;
-    const maxHeight = Math.min(window.innerHeight * 0.55, 480);
-    const width = Math.min(panelWidth, maxHeight * aspectRatio);
-    stage.style.width = `${Math.round(width)}px`;
-    stage.style.height = `${Math.round(width / aspectRatio)}px`;
+    if (!encuadreHorizontal) {
+      cropWidth = sourceWidth;
+      cropHeight = sourceHeight;
+    } else if (sourceWidth / sourceHeight > targetAspect) {
+      cropWidth = sourceHeight * targetAspect;
+      cropX = (sourceWidth - cropWidth) / 2;
+    } else {
+      cropHeight = sourceWidth / targetAspect;
+      cropY = (sourceHeight - cropHeight) / 2;
+    }
+
+    const scale = maxDimension
+      ? Math.min(1, maxDimension / Math.max(cropWidth, cropHeight))
+      : 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(cropWidth * scale));
+    canvas.height = Math.max(1, Math.round(cropHeight * scale));
+    canvas.getContext('2d')?.drawImage(
+      video, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height
+    );
+    return canvas;
   }
 
   private async analizarFrameCamaraIne(video: HTMLVideoElement) {
     if (this.ineCameraScanBusy || video.videoWidth === 0 || video.videoHeight === 0) return;
     this.ineCameraScanBusy = true;
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 1200 / Math.max(video.videoWidth, video.videoHeight));
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const canvas = this.crearEncuadreCamaraIne(video, 1200, this.isMobile);
     canvas.toBlob(async blob => {
       try {
         if (!blob || this.modoModalDoc() !== 'camara') return;
@@ -603,11 +622,9 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   capturarFotoDoc() {
-    const video = document.getElementById('docVideo') as HTMLVideoElement;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d')!.drawImage(video, 0, 0);
+    const video = document.getElementById('docVideo') as HTMLVideoElement | null;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = this.crearEncuadreCamaraIne(video, undefined, this.isMobile);
     this.detenerCamaraDoc();
     canvas.toBlob(blob => {
       if (!blob) return;

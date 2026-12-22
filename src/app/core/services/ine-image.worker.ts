@@ -135,7 +135,11 @@ function analyze(cv: any, imageData: ImageData): IneFrameAnalysis {
   const ready = quality.hint === '' && horizontal && centered && sizeValid && perspectiveValid && ratioValid;
   let hint = quality.hint;
   if (!hint && !horizontal) hint = 'Gira la credencial a posición horizontal.';
-  else if (!hint && !sizeValid) hint = cardArea < 0.14 ? 'Acerca la credencial.' : 'Aleja un poco la cámara para encajar toda la credencial en el marco.';
+  else if (!hint && !sizeValid) {
+    if (cardArea < 0.14) hint = 'Acerca la credencial.';
+    else if (cardArea > guideWidth * guideHeight) hint = 'Aleja un poco la cámara para encajar toda la credencial en el marco.';
+    else hint = 'Centra toda la credencial dentro del marco.';
+  }
   else if (!hint && !centered) hint = 'Centra la credencial dentro del marco.';
   else if (!hint && !perspectiveValid) hint = 'Endereza la credencial para reducir la perspectiva.';
   else if (!hint && !ratioValid) hint = 'Ajusta el encuadre para mostrar los cuatro bordes.';
