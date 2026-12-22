@@ -124,13 +124,18 @@ function analyze(cv: any, imageData: ImageData): IneFrameAnalysis {
   const centerX = corners.reduce((sum, point) => sum + point.x, 0) / 4 / width;
   const centerY = corners.reduce((sum, point) => sum + point.y, 0) / 4 / height;
   const centered = Math.abs(centerX - 0.5) <= 0.13 && Math.abs(centerY - 0.5) <= 0.18;
-  const sizeValid = cardArea >= 0.14 && cardArea <= 0.88;
+  const guideWidth = 0.86;
+  const guideHeight = Math.min(1, guideWidth * width / (height * 1.586));
+  const guideTop = (1 - guideHeight) / 2;
+  const insideGuide = corners.every(point =>
+    point.x >= 0.07 && point.x <= 0.93 && point.y >= guideTop && point.y <= guideTop + guideHeight);
+  const sizeValid = cardArea >= 0.14 && cardArea <= guideWidth * guideHeight && insideGuide;
   const perspectiveValid = angleQuality(corners) < 0.38;
   const ratioValid = ratio >= 1.30 && ratio <= 1.90;
   const ready = quality.hint === '' && horizontal && centered && sizeValid && perspectiveValid && ratioValid;
   let hint = quality.hint;
   if (!hint && !horizontal) hint = 'Gira la credencial a posición horizontal.';
-  else if (!hint && !sizeValid) hint = cardArea < 0.14 ? 'Acerca la credencial.' : 'Aleja un poco la cámara.';
+  else if (!hint && !sizeValid) hint = cardArea < 0.14 ? 'Acerca la credencial.' : 'Aleja un poco la cámara para encajar toda la credencial en el marco.';
   else if (!hint && !centered) hint = 'Centra la credencial dentro del marco.';
   else if (!hint && !perspectiveValid) hint = 'Endereza la credencial para reducir la perspectiva.';
   else if (!hint && !ratioValid) hint = 'Ajusta el encuadre para mostrar los cuatro bordes.';

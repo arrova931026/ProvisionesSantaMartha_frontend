@@ -248,6 +248,7 @@ h1, h2, h3, h4, h5 {
 .ine-camera-panel { display:flex; flex-direction:column; gap:12px; }
 .ine-camera-stage { position:relative; display:grid; place-items:center; overflow:hidden; background:#11191d; border-radius:10px; }
 .ine-camera-stage .dm-video { display:block; width:100%; height:auto; max-height:55vh; object-fit:contain; }
+.ine-camera-stage.mobile-camera .dm-video { height:100%; max-height:none; object-fit:fill; }
 .ine-camera-guide { position:absolute; left:7%; top:50%; width:86%; aspect-ratio:1.586; transform:translateY(-50%); border:2px solid #929da2; border-radius:5px; box-shadow:0 0 0 999px rgba(0,0,0,.24); pointer-events:none; }
 .ine-camera-guide.ready { border-color:#168bd2; }
 .ine-camera-outline { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }

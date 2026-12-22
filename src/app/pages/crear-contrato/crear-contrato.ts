@@ -554,6 +554,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       if (video) {
         video.srcObject = this.streamDoc;
         await video.play();
+        if (this.isMobile) this.ajustarEncuadreCamaraIne(video);
         if (this.modalDocClave() === 'INE') {
           this.ineCameraScanTimer = setInterval(() => void this.analizarFrameCamaraIne(video), 800);
         }
@@ -562,6 +563,18 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       this.errorDoc.set('No se pudo acceder a la cámara.');
       this.modoModalDoc.set('opciones');
     }
+  }
+
+  private ajustarEncuadreCamaraIne(video: HTMLVideoElement) {
+    const stage = video.parentElement;
+    const panelWidth = stage?.parentElement?.clientWidth ?? 0;
+    if (!stage || !panelWidth || !video.videoWidth || !video.videoHeight) return;
+
+    const aspectRatio = video.videoWidth / video.videoHeight;
+    const maxHeight = Math.min(window.innerHeight * 0.55, 480);
+    const width = Math.min(panelWidth, maxHeight * aspectRatio);
+    stage.style.width = `${Math.round(width)}px`;
+    stage.style.height = `${Math.round(width / aspectRatio)}px`;
   }
 
   private async analizarFrameCamaraIne(video: HTMLVideoElement) {
@@ -621,8 +634,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   cerrarCapturaCamaraDoc() {
-    this.detenerCamaraDoc();
-    this.modoModalDoc.set('opciones');
+    this.paso.set(1);
+    this.cerrarModalDoc();
   }
 
   // ── Edición de imagen del documento ──────────────────────────────────────────────
