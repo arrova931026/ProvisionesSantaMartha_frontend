@@ -5,7 +5,7 @@ import { Component, Input, OnChanges, OnDestroy, SimpleChanges, signal } from '@
   standalone: true,
   template: `
     @if (visible()) {
-      <div class="error-banner {{ className }}" role="alert" aria-live="assertive">
+      <div class="error-banner {{ className }}" role="alert" aria-live="assertive" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
         <div class="message-content">
           <span>{{ message }}</span>

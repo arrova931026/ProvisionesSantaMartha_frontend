@@ -117,7 +117,7 @@
       </div>
 
       @if (errorDashboard()) {
-        <div class="panel-error">
+        <div class="panel-error" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorDashboard() }}</span>
           <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarDashboard()">
             <i class="bi bi-arrow-clockwise"></i>Reintentar
@@ -173,7 +173,7 @@
       </div>
 
       @if (errorFinanzas()) {
-        <div class="panel-error">
+        <div class="panel-error" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorFinanzas() }}</span>
           <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarFinanzas()">
             <i class="bi bi-arrow-clockwise"></i>Reintentar
@@ -284,7 +284,7 @@
       </div>
 
       @if (errorClientes()) {
-        <div class="panel-error">
+        <div class="panel-error" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorClientes() }}</span>
           <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarClientes()">
             <i class="bi bi-arrow-clockwise"></i>Reintentar
@@ -546,13 +546,13 @@
       </div>
 
       @if (tarifaMsg()) {
-        <div [class]="'alert alert-' + tarifaMsgTipo() + ' py-2 px-3 mb-3'" style="font-size:0.85rem;border-radius:8px;">
+        <div [class]="'alert alert-' + tarifaMsgTipo() + ' py-2 px-3 mb-3'" style="font-size:0.85rem;border-radius:8px;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <i [class]="tarifaMsgTipo() === 'success' ? 'bi bi-check-circle me-2' : 'bi bi-exclamation-circle me-2'"></i>{{ tarifaMsg() }}
         </div>
       }
 
       @if (errorTarifas()) {
-        <div class="panel-error">
+        <div class="panel-error" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorTarifas() }}</span>
           <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarTarifas()">
             <i class="bi bi-arrow-clockwise"></i>Reintentar
@@ -874,7 +874,7 @@
     </div>
 
     @if (eliminarMsg()) {
-      <div [class]="'alert alert-' + eliminarMsgTipo() + ' py-2 px-3 mb-3'" style="font-size:0.84rem;border-radius:8px;">
+      <div [class]="'alert alert-' + eliminarMsgTipo() + ' py-2 px-3 mb-3'" style="font-size:0.84rem;border-radius:8px;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         {{ eliminarMsg() }}
       </div>
     }

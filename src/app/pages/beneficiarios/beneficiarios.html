@@ -94,10 +94,10 @@
   <div class="container-lg">
 
     @if (errorMsg()) {
-      <app-error-alert [message]="errorMsg()" />
+      <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
     }
     @if (successMsg()) {
-      <div class="alert alert-success py-2 px-3 mb-3" style="font-size:0.85rem;border-radius:8px;">
+      <div class="alert alert-success py-2 px-3 mb-3" style="font-size:0.85rem;border-radius:8px;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-check-circle me-2"></i>{{ successMsg() }}
       </div>
     }
@@ -138,7 +138,7 @@
     <!-- ── ALERTA LÍMITE ── -->
     @if (maxBeneficiarios() > 0) {
       @if (limitAlcanzado()) {
-        <div class="alerta-completo mb-3">
+        <div class="alerta-completo mb-3" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <i class="bi bi-x-circle-fill"></i>
           <div>Ha alcanzado el límite de <strong>{{ maxBeneficiarios() }} beneficiario(s)</strong> permitidos por su plan. No puede agregar más.</div>
         </div>
@@ -252,7 +252,7 @@
         <div class="modal-body-sh">
 
           @if (errorMsg()) {
-            <app-error-alert [message]="errorMsg()" />
+            <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
           }
 
           <div class="row g-3">
@@ -372,7 +372,7 @@
         <div class="modal-body-sh">
 
           @if (errorMsg()) {
-            <app-error-alert [message]="errorMsg()" />
+            <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
           }
 
           <div class="row g-3">

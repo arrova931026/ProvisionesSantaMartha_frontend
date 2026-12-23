@@ -54,7 +54,7 @@
     <p class="subtitulo">Ingresa tu correo y te enviaremos un enlace para restablecer tu contraseña</p>
 
     @if (enviado()) {
-      <div class="alert alert-success py-3 px-3" style="border-radius:10px; font-size:0.88rem;">
+      <div class="alert alert-success py-3 px-3" style="border-radius:10px; font-size:0.88rem;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-check-circle-fill me-2"></i>
         <strong>¡Listo!</strong> Si ese correo está registrado, recibirás un enlace en los próximos minutos.
         Revisa también tu carpeta de spam.
@@ -66,7 +66,7 @@
       </div>
     } @else {
       @if (errorMsg()) {
-        <app-error-alert [message]="errorMsg()" />
+        <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
       }
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>

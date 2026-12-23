@@ -34,12 +34,12 @@
     </div>
 
     @if (successMsg()) {
-      <div class="alert-success">
+      <div class="alert-success" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-check-circle-fill"></i> {{ successMsg() }}
       </div>
     }
     @if (errorMsg()) {
-      <app-error-alert [message]="errorMsg()" className="py-2 px-3" />
+      <app-error-alert [message]="errorMsg()" className="py-2 px-3" animate.leave="aviso-salida" />
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()">

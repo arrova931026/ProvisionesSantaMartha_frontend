@@ -399,12 +399,12 @@
 <!-- ALERTS -->
 <div class="container-fluid px-3 mt-3">
   @if (successMsg()) {
-    <div class="alert alert-success py-2 px-3" style="font-size:0.85rem;border-radius:8px;">
+    <div class="alert alert-success py-2 px-3" style="font-size:0.85rem;border-radius:8px;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
       <i class="bi bi-check-circle me-2"></i>{{ successMsg() }}
     </div>
   }
   @if (errorMsg()) {
-    <app-error-alert [message]="errorMsg()" className="py-2 px-3" />
+    <app-error-alert [message]="errorMsg()" className="py-2 px-3" animate.leave="aviso-salida" />
   }
 </div>
 
@@ -938,7 +938,7 @@
       <div class="foto-modal-body">
 
         @if (errorFoto()) {
-          <app-error-alert [message]="errorFoto()" />
+          <app-error-alert [message]="errorFoto()" animate.leave="aviso-salida" />
         }
 
         <!-- OPCIONES -->
@@ -1016,7 +1016,7 @@
 
         <!-- Error global -->
         @if (ocrErrorMsg()) {
-          <app-error-alert [message]="ocrErrorMsg()" />
+          <app-error-alert [message]="ocrErrorMsg()" animate.leave="aviso-salida" />
         }
 
         <!-- Stepper (visible en pasos de captura) -->

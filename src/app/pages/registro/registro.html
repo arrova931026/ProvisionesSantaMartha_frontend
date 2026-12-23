@@ -35,7 +35,7 @@
     <p class="subtitulo">Complete los datos para crear su cuenta en el portal</p>
 
     @if (errorMsg()) {
-      <app-error-alert [message]="errorMsg()" />
+      <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>

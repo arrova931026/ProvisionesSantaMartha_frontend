@@ -72,13 +72,13 @@
     <p class="subtitulo">Ingrese sus credenciales para acceder a su portal</p>
 
     @if (successMsg()) {
-      <div class="alert alert-success py-2 px-3 mb-3" style="font-size:0.85rem; border-radius:8px;">
+      <div class="alert alert-success py-2 px-3 mb-3" style="font-size:0.85rem; border-radius:8px;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-check-circle me-2"></i>{{ successMsg() }}
       </div>
     }
 
     @if (errorMsg()) {
-      <app-error-alert [message]="errorMsg()" />
+      <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>

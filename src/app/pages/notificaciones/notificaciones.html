@@ -141,7 +141,7 @@
   <div class="container-lg">
 
     @if (errorMsg()) {
-      <app-error-alert [message]="errorMsg()" />
+      <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida" />
     }
 
     <!-- ── STATS ROW ── -->

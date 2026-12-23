@@ -57,13 +57,13 @@
     <p class="subtitulo">Elige una contraseña segura de al menos 8 caracteres</p>
 
     @if (exitoso()) {
-      <div class="alert alert-success py-3 px-3" style="border-radius:10px; font-size:0.88rem;">
+      <div class="alert alert-success py-3 px-3" style="border-radius:10px; font-size:0.88rem;" animate.enter="aviso-entrada" animate.leave="aviso-salida">
         <i class="bi bi-check-circle-fill me-2"></i>
         <strong>¡Contraseña actualizada!</strong> Serás redirigido al inicio de sesión en unos segundos.
       </div>
     } @else {
       @if (errorMsg()) {
-        <app-error-alert [message]="errorMsg()">
+        <app-error-alert [message]="errorMsg()" animate.leave="aviso-salida">
           @if (errorMsg().includes('expirado') || errorMsg().includes('válido')) {
             <div style="margin-top:8px;">
               <a routerLink="/olvide-contrasena" style="color:var(--azul-principal); font-weight:600;">
