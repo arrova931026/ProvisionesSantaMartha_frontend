@@ -24,6 +24,16 @@
     .df-valor.contrato-ausente { flex-basis:100%; width:100%; }
   }
   .datos-section { padding:24px 16px 56px; }
+  @media (min-width:992px) {
+    .datos-layout { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:24px; margin:0; }
+    .datos-columna { display:contents !important; }
+    .datos-personales,.datos-contacto,.datos-seguridad,.datos-contrato,.datos-beneficiarios { min-width:0; align-self:start; }
+    .datos-personales { grid-area:1 / 1; }
+    .datos-contacto { grid-area:1 / 2; }
+    .datos-seguridad { grid-area:2 / 1; }
+    .datos-contrato { grid-area:2 / 2; }
+    .datos-beneficiarios { grid-area:3 / 2; }
+  }
   .seccion-titulo { margin-bottom:20px; }
   .seccion-titulo h2 { font-size:clamp(1rem,3vw,1.15rem); color:var(--gris-texto); margin-bottom:4px; display:flex; align-items:center; gap:8px; }
   .linea-azul { width:36px; height:3px; background-color:var(--azul-principal); border-radius:2px; margin:8px 0 0; }
@@ -408,13 +418,13 @@
       </div>
     } @else {
 
-      <div class="row g-4">
+      <div class="row g-4 datos-layout">
 
         <!-- ── COLUMNA IZQUIERDA ── -->
-        <div class="col-12 col-lg-7 d-flex flex-column gap-4">
+        <div class="col-12 col-lg-7 d-flex flex-column gap-4 datos-columna">
 
           <!-- ① DATOS PERSONALES -->
-          <div>
+          <div class="datos-personales">
             <div class="seccion-titulo">
               <h2><i class="bi bi-person-circle" style="color:var(--azul-principal)"></i> Datos Personales</h2>
               <div class="linea-azul"></div>
@@ -617,7 +627,7 @@
           </div>
 
           <!-- ② CONTACTO -->
-          <div>
+          <div class="datos-contacto">
             <div class="seccion-titulo">
               <h2><i class="bi bi-telephone" style="color:var(--azul-principal)"></i> Información de Contacto</h2>
               <div class="linea-azul"></div>
@@ -703,7 +713,7 @@
           </div>
 
           <!-- ③ SEGURIDAD -->
-          <div>
+          <div class="datos-seguridad">
             <div class="seccion-titulo">
               <h2><i class="bi bi-shield-lock" style="color:var(--azul-principal)"></i> Seguridad de la Cuenta</h2>
               <div class="linea-azul"></div>
@@ -740,10 +750,11 @@
         </div>
 
         <!-- ── COLUMNA DERECHA ── -->
-        <div class="col-12 col-lg-5 d-flex flex-column gap-4">
+        <div class="col-12 col-lg-5 d-flex flex-column gap-4 datos-columna">
 
           <!-- ④ RESUMEN CONTRATO -->
-          <div>
+          @if (contrato()) {
+          <div class="datos-contrato">
             <div class="seccion-titulo">
               <h2><i class="bi bi-file-earmark-text" style="color:var(--azul-principal)"></i> Mi Contrato</h2>
               <div class="linea-azul"></div>
@@ -770,8 +781,6 @@
                 <div class="df-label"><i class="bi bi-hash"></i> No. contrato</div>
                 @if (contrato()?.numeroContrato) {
                   <div class="df-valor">{{ contrato()!.numeroContrato }}</div>
-                } @else {
-                  <div class="df-valor sin-dato contrato-ausente">Todavía no existe un contrato asignado</div>
                 }
               </div>
               <div class="dato-fila">
@@ -826,12 +835,14 @@
               }
             </div>
           </div>
+          }
 
           <!-- ⑤ BENEFICIARIOS -->
+          @if (contrato()) {
           @if (esMascotas()) {
-            <app-mascota-contrato [contrato]="contrato()" />
+            <app-mascota-contrato class="datos-beneficiarios" [contrato]="contrato()" />
           } @else {
-          <div>
+          <div class="datos-beneficiarios">
             <div class="seccion-titulo d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div>
                 <h2><i class="bi bi-people" style="color:var(--azul-principal)"></i> Mis Beneficiarios</h2>
@@ -904,6 +915,7 @@
               }
             </div>
           </div>
+          }
           }
 
         </div>
