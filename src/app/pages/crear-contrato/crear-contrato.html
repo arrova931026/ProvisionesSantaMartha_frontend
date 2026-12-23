@@ -825,16 +825,16 @@
       }
       @if (isMobile) {
         <div class="dm-opciones">
+          <label class="dm-btn-opcion dm-btn-opcion-principal">
+            <i class="bi bi-camera-fill"></i>
+            <span>Cámara HD del teléfono</span>
+            <input type="file" accept="image/jpeg,image/png" capture="environment" style="display:none" (change)="seleccionarArchivoDoc($event)"/>
+          </label>
           @if (modalDocClave() === 'INE') {
             <button type="button" class="dm-btn-opcion" (click)="iniciarCamaraDoc()">
-              <i class="bi bi-camera-video"></i><span>Abrir cámara con guía</span>
+              <i class="bi bi-camera-video"></i><span>Escáner con guía web</span>
             </button>
           }
-          <label class="dm-btn-opcion">
-            <i class="bi bi-camera"></i>
-            <span>Tomar Foto</span>
-            <input type="file" accept="image/*" capture="environment" style="display:none" (change)="seleccionarArchivoDoc($event)"/>
-          </label>
           <label class="dm-btn-opcion">
             <i class="bi bi-folder2-open"></i>
             <span>Galería / Archivos</span>
@@ -860,7 +860,8 @@
     @if (modoModalDoc() === 'camara') {
       <div class="ine-camera-panel">
         <div class="ine-camera-stage" [class.mobile-camera]="isMobile">
-          <video id="docVideo" autoplay muted playsinline class="dm-video"></video>
+          <video id="docVideo" autoplay muted playsinline class="dm-video"
+                 (click)="enfocarCamaraDoc($event)"></video>
           @if (!ineFrameAnalysis()?.detected) {
             <div class="ine-camera-guide" [class.ready]="ineFrameAnalysis()?.ready"></div>
           }
@@ -1431,6 +1432,7 @@
   color: var(--azul-principal, #1e6fa3);
 }
 .dm-btn-opcion span { font-size: 0.82rem; color: #495057; }
+.dm-btn-opcion-principal { border-color: var(--azul-principal, #1e6fa3); background: #f0f8ff; box-shadow: 0 0 0 1px rgba(30,111,163,.12); }
 .dm-btn-opcion:hover { border-color: var(--azul-principal, #1e6fa3); background: #f0f8ff; }
 .dm-camara { position: relative; }
 .dm-video { width: 100%; border-radius: 10px; background: #000; max-height: 280px; object-fit: cover; }

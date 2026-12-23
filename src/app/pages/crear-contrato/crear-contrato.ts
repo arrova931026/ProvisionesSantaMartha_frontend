@@ -418,7 +418,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
     this.errorDoc.set('');
     this.modalDocAbierto.set(true);
-    if (this.isMobile && clave === 'INE') void this.iniciarCamaraDoc();
   }
 
   cerrarModalDoc() {
@@ -585,6 +584,27 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
         this.modoModalDoc.set('opciones');
       }
     }
+  }
+
+  async enfocarCamaraDoc(event: MouseEvent) {
+    const track = this.streamDoc?.getVideoTracks()[0];
+    const video = event.currentTarget as HTMLVideoElement;
+    if (!track || !video.videoWidth || !video.videoHeight) return;
+
+    const capabilities = track.getCapabilities?.() as (MediaTrackCapabilities & {
+      focusMode?: string[];
+      pointsOfInterest?: unknown[];
+    }) | undefined;
+    if (!capabilities?.pointsOfInterest) return;
+
+    const rect = video.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const constraint = {
+      focusMode: capabilities.focusMode?.includes('single-shot') ? 'single-shot' : 'continuous',
+      pointsOfInterest: [{ x, y }]
+    } as unknown as MediaTrackConstraintSet;
+    await track.applyConstraints({ advanced: [constraint] }).catch(() => undefined);
   }
 
   private async esperarVideoCamara(video: HTMLVideoElement): Promise<void> {
