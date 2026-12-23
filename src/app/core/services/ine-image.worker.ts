@@ -160,7 +160,13 @@ function detectCorners(cv: any, imageData: ImageData): IneScannerPoint[] | null 
   try {
     cv.cvtColor(source, gray, cv.COLOR_RGBA2GRAY);
     cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0);
-    cv.Canny(blurred, edges, 55, 165);
+    cv.Canny(blurred, edges, 45, 135);
+    const kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3));
+    try {
+      cv.morphologyEx(edges, edges, cv.MORPH_CLOSE, kernel);
+    } finally {
+      kernel.delete();
+    }
     cv.findContours(edges, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
     for (let index = 0; index < contours.size(); index++) {
       const contour = contours.get(index);

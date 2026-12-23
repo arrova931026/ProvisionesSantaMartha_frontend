@@ -860,7 +860,7 @@
     @if (modoModalDoc() === 'camara') {
       <div class="ine-camera-panel">
         <div class="ine-camera-stage" [class.mobile-camera]="isMobile">
-          <video id="docVideo" autoplay playsinline class="dm-video"></video>
+          <video id="docVideo" autoplay muted playsinline class="dm-video"></video>
           @if (!ineFrameAnalysis()?.detected) {
             <div class="ine-camera-guide" [class.ready]="ineFrameAnalysis()?.ready"></div>
           }

@@ -137,6 +137,10 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   private draggedIneCorner: number | null = null;
   private ineCameraScanTimer: ReturnType<typeof setInterval> | null = null;
   private ineCameraScanBusy = false;
+  private ineCameraGeneration = 0;
+  private ineCameraStableFrames = 0;
+  private ineCameraPreviousCorners: IneScannerPoint[] = [];
+  private ineImageCapture: { takePhoto: () => Promise<Blob> } | null = null;
   private _cropNorm = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
   private _cropDragHandle: string | null = null;
   private _cropDragStart = { x: 0, y: 0 };
@@ -537,31 +541,78 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   async iniciarCamaraDoc() {
+    this.detenerCamaraDoc();
     this.modoModalDoc.set('camara');
+    this.errorDoc.set('');
+    const generation = ++this.ineCameraGeneration;
     try {
       this.streamDoc = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 2560 },
+          height: { ideal: 1440 },
+          frameRate: { ideal: 30, max: 30 }
+        }
       });
+      if (generation !== this.ineCameraGeneration || !this.streamDoc) return;
+
       const videoTrack = this.streamDoc.getVideoTracks()[0];
-      if (this.isMobile && videoTrack) {
+      if (videoTrack) {
         const capabilities = videoTrack.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
         if (capabilities?.focusMode?.includes('continuous')) {
           await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
         }
+        const ImageCaptureConstructor = (window as typeof window & {
+          ImageCapture?: new (track: MediaStreamTrack) => { takePhoto: () => Promise<Blob> };
+        }).ImageCapture;
+        this.ineImageCapture = ImageCaptureConstructor ? new ImageCaptureConstructor(videoTrack) : null;
       }
-      // assigned via viewchild if needed; for simplicity use a named video elem in template
-      const video = document.getElementById('docVideo') as HTMLVideoElement;
-      if (video) {
-        video.srcObject = this.streamDoc;
-        await video.play();
-        if (this.modalDocClave() === 'INE') {
-          this.ineCameraScanTimer = setInterval(() => void this.analizarFrameCamaraIne(video), 800);
-        }
+
+      const video = document.getElementById('docVideo') as HTMLVideoElement | null;
+      if (!video) throw new Error('No se encontró la vista previa de cámara.');
+      video.srcObject = this.streamDoc;
+      await this.esperarVideoCamara(video);
+      if (generation !== this.ineCameraGeneration || this.modoModalDoc() !== 'camara') return;
+      await video.play();
+      if (this.modalDocClave() === 'INE') {
+        void this.analizarFrameCamaraIne(video);
+        this.ineCameraScanTimer = setInterval(() => void this.analizarFrameCamaraIne(video), 700);
       }
     } catch {
-      this.errorDoc.set('No se pudo acceder a la cámara.');
-      this.modoModalDoc.set('opciones');
+      if (generation === this.ineCameraGeneration) {
+        this.detenerCamaraDoc();
+        this.errorDoc.set('No se pudo acceder a la cámara o el dispositivo no pudo iniciar la captura.');
+        this.modoModalDoc.set('opciones');
+      }
     }
+  }
+
+  private async esperarVideoCamara(video: HTMLVideoElement): Promise<void> {
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) return;
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error('La cámara no produjo video.'));
+      }, 8000);
+      const loaded = () => {
+        if (video.videoWidth === 0 || video.videoHeight === 0) return;
+        cleanup();
+        resolve();
+      };
+      const failed = () => {
+        cleanup();
+        reject(new Error('No se pudo iniciar la vista previa.'));
+      };
+      const cleanup = () => {
+        clearTimeout(timeout);
+        video.removeEventListener('loadedmetadata', loaded);
+        video.removeEventListener('loadeddata', loaded);
+        video.removeEventListener('error', failed);
+      };
+      video.addEventListener('loadedmetadata', loaded);
+      video.addEventListener('loadeddata', loaded);
+      video.addEventListener('error', failed);
+    });
   }
 
   private crearEncuadreCamaraIne(
@@ -603,47 +654,86 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   private async analizarFrameCamaraIne(video: HTMLVideoElement) {
     if (this.ineCameraScanBusy || video.videoWidth === 0 || video.videoHeight === 0) return;
     this.ineCameraScanBusy = true;
-    const canvas = this.crearEncuadreCamaraIne(video, 1200, this.isMobile);
-    canvas.toBlob(async blob => {
-      try {
-        if (!blob || this.modoModalDoc() !== 'camara') return;
-        const frame = new File([blob], 'ine-camera-frame.jpg', { type: 'image/jpeg' });
-        const analysis = await this.ineImageScanner.analizar(frame);
-        if (this.modoModalDoc() === 'camara') {
-          this.ineFrameAnalysis.set(analysis);
-          this.ineCorners.set(analysis.corners);
-        }
-      } catch {
-        this.ineFrameAnalysis.set(null);
-      } finally {
-        this.ineCameraScanBusy = false;
-      }
-    }, 'image/jpeg', 0.82);
+    const generation = this.ineCameraGeneration;
+    const canvas = this.crearEncuadreCamaraIne(video, 960, this.isMobile);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+    try {
+      if (!blob || generation !== this.ineCameraGeneration || this.modoModalDoc() !== 'camara') return;
+      const frame = new File([blob], 'ine-camera-frame.jpg', { type: 'image/jpeg' });
+      const analysis = await this.ineImageScanner.analizar(frame);
+      if (generation !== this.ineCameraGeneration || this.modoModalDoc() !== 'camara') return;
+
+      const previous = this.ineCameraPreviousCorners;
+      const stableGeometry = previous.length === 4 && analysis.corners.length === 4
+        ? analysis.corners.every((corner, index) =>
+            Math.hypot(corner.x - previous[index].x, corner.y - previous[index].y) < 0.035)
+        : false;
+      this.ineCameraStableFrames = analysis.ready && stableGeometry
+        ? Math.min(this.ineCameraStableFrames + 1, 3)
+        : 0;
+      const smoothedCorners = previous.length === 4
+        ? analysis.corners.map((corner, index) => ({
+            x: previous[index].x * 0.45 + corner.x * 0.55,
+            y: previous[index].y * 0.45 + corner.y * 0.55
+          }))
+        : analysis.corners;
+      this.ineCameraPreviousCorners = smoothedCorners;
+      this.ineFrameAnalysis.set({
+        ...analysis,
+        corners: smoothedCorners,
+        ready: this.ineCameraStableFrames >= 2,
+        hint: analysis.ready && this.ineCameraStableFrames < 2
+          ? 'Mantén la cámara quieta un momento para confirmar el encuadre.'
+          : analysis.hint
+      });
+      this.ineCorners.set(smoothedCorners);
+    } catch {
+      if (generation === this.ineCameraGeneration) this.ineFrameAnalysis.set(null);
+    } finally {
+      if (generation === this.ineCameraGeneration) this.ineCameraScanBusy = false;
+    }
   }
 
-  capturarFotoDoc() {
+  async capturarFotoDoc() {
     const video = document.getElementById('docVideo') as HTMLVideoElement | null;
     if (!video || !video.videoWidth || !video.videoHeight) return;
-    const canvas = this.crearEncuadreCamaraIne(video, undefined, this.isMobile);
+
+    let blob: Blob | null = null;
+    if (this.ineImageCapture) {
+      try {
+        blob = await this.ineImageCapture.takePhoto();
+      } catch {}
+    }
+    if (!blob) {
+      const canvas = this.crearEncuadreCamaraIne(video, undefined, this.isMobile);
+      blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+    }
     this.detenerCamaraDoc();
-    canvas.toBlob(blob => {
-      if (!blob) return;
-      const file = new File([blob], `${this.modalDocClave()}.jpg`, { type: 'image/jpeg' });
-      if (this.modalDocClave() === 'INE') {
-        void this.prepararImagenIne(file);
-        return;
-      }
-      this.docArchivoSeleccionado = file;
-      this.docPreviewUrl.set(URL.createObjectURL(blob));
-      this.modoModalDoc.set('preview');
-    }, 'image/jpeg', 0.92);
+    if (!blob) {
+      this.errorDoc.set('No se pudo capturar la imagen. Intenta de nuevo.');
+      return;
+    }
+
+    const file = new File([blob], `${this.modalDocClave()}.jpg`, { type: 'image/jpeg' });
+    if (this.modalDocClave() === 'INE') {
+      await this.prepararImagenIne(file);
+      return;
+    }
+    this.docArchivoSeleccionado = file;
+    this.docPreviewUrl.set(URL.createObjectURL(blob));
+    this.modoModalDoc.set('preview');
   }
 
   private detenerCamaraDoc() {
+    ++this.ineCameraGeneration;
     if (this.ineCameraScanTimer) {
       clearInterval(this.ineCameraScanTimer);
       this.ineCameraScanTimer = null;
     }
+    this.ineCameraScanBusy = false;
+    this.ineCameraStableFrames = 0;
+    this.ineCameraPreviousCorners = [];
+    this.ineImageCapture = null;
     this.streamDoc?.getTracks().forEach(t => t.stop());
     const video = document.getElementById('docVideo') as HTMLVideoElement | null;
     if (video) video.srcObject = null;
