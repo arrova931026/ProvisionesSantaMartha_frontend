@@ -6,6 +6,11 @@ import localeEs from '@angular/common/locales/es';
 import localeEsExtra from '@angular/common/locales/extra/es';
 registerLocaleData(localeEs, 'es', localeEsExtra);
 
+document.addEventListener('animationstart', (event: AnimationEvent) => {
+  if (event.animationName !== 'aviso-salida' || !(event.target instanceof HTMLElement)) return;
+  event.target.style.setProperty('--aviso-altura', `${event.target.offsetHeight}px`);
+});
+
 // Cuando un chunk JS ya no existe en el servidor (tras un redespliegue),
 // el navegador lanza "Failed to fetch dynamically imported module".
 // En ese caso recargamos la página UNA sola vez para obtener la versión nueva.
