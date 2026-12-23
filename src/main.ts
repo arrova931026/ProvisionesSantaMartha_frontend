@@ -7,8 +7,20 @@ import localeEsExtra from '@angular/common/locales/extra/es';
 registerLocaleData(localeEs, 'es', localeEsExtra);
 
 document.addEventListener('animationstart', (event: AnimationEvent) => {
-  if (event.animationName !== 'aviso-salida' || !(event.target instanceof HTMLElement)) return;
-  event.target.style.setProperty('--aviso-altura', `${event.target.offsetHeight}px`);
+  if (!(event.target instanceof HTMLElement)) return;
+  const aviso = event.target;
+  if (event.animationName === 'aviso-salida') {
+    aviso.style.setProperty('--aviso-altura', `${aviso.offsetHeight}px`);
+  } else if (event.animationName === 'aviso-entrada') {
+    requestAnimationFrame(() => {
+      if (!aviso.isConnected || aviso.closest('.aviso-salida')) return;
+      aviso.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        block: 'center',
+        inline: 'nearest'
+      });
+    });
+  }
 });
 
 // Cuando un chunk JS ya no existe en el servidor (tras un redespliegue),
