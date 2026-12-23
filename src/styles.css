@@ -25,28 +25,38 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+@property --aviso-espacio {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
 @keyframes aviso-entrada {
-  from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
-  to { opacity: 1; max-height: 100vh; }
+  from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; --aviso-espacio: 0; }
+  to { opacity: 1; max-height: 16rem; --aviso-espacio: 1; }
 }
 @keyframes aviso-salida {
-  from { opacity: 1; max-height: 100vh; }
-  to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+  from { opacity: 1; max-height: 16rem; --aviso-espacio: 1; }
+  to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; --aviso-espacio: 0; }
 }
 @supports (interpolate-size: allow-keywords) {
   @keyframes aviso-entrada {
-    from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
-    to { opacity: 1; max-height: max-content; }
+    from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; --aviso-espacio: 0; }
+    to { opacity: 1; max-height: max-content; --aviso-espacio: 1; }
   }
   @keyframes aviso-salida {
-    from { opacity: 1; max-height: max-content; }
-    to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+    from { opacity: 1; max-height: max-content; --aviso-espacio: 1; }
+    to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; --aviso-espacio: 0; }
   }
 }
 app-error-alert { display: block; }
 .aviso-entrada, .aviso-salida { overflow: clip; interpolate-size: allow-keywords; }
+.aviso-entrada.py-2, .aviso-salida.py-2 { padding-block: calc(.5rem * var(--aviso-espacio)) !important; }
+.aviso-entrada.py-3, .aviso-salida.py-3 { padding-block: calc(1rem * var(--aviso-espacio)) !important; }
+.aviso-entrada.mb-3, .aviso-salida.mb-3 { margin-bottom: calc(1rem * var(--aviso-espacio)) !important; }
+.aviso-entrada.mb-4, .aviso-salida.mb-4 { margin-bottom: calc(1.5rem * var(--aviso-espacio)) !important; }
+.aviso-entrada.mt-3, .aviso-salida.mt-3 { margin-top: calc(1rem * var(--aviso-espacio)) !important; }
 .aviso-entrada { animation: aviso-entrada 450ms ease-out both; }
-.aviso-salida { animation: aviso-salida 450ms ease-in both; pointer-events: none; }
+.aviso-salida { animation: aviso-salida 450ms ease-out both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .aviso-entrada, .aviso-salida { animation-duration: 1ms; } }
 html { scroll-behavior: smooth; height: 100%; }
 body {
