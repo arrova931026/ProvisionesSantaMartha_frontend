@@ -339,9 +339,7 @@
         </div>
 
         <section class="plan-category-panel" [class.category-humanos]="tipoPlanActivo() === 'HUMANOS'"
-                 [class.category-mascotas]="esTipoMascotas(tipoPlanActivo())"
-                 (touchstart)="iniciarDeslizamientoPlan($event)"
-                 (touchend)="terminarDeslizamientoPlan($event)">
+                 [class.category-mascotas]="esTipoMascotas(tipoPlanActivo())">
           <div class="plan-category-heading">
             <div class="plan-category-icon" [class.mascotas-logo]="esTipoMascotas(tipoPlanActivo())">
               @if (esTipoMascotas(tipoPlanActivo())) {
@@ -432,7 +430,8 @@
           }
           <div class="planes-grid">
             @for (plan of planesVisibles(); track plan.tipoPlan + ':' + plan.id) {
-                <button type="button" class="plan-card" [class.human-plan-card]="plan.tipoPlan === 'HUMANOS'"
+                <button type="button" class="plan-card" [class.human-plan-card]="plan.tipoPlan === 'HUMANOS' || plan.tipoPlan === 'MASCOTAS'"
+                  [class.pet-mutual-plan-card]="plan.tipoPlan === 'MUTUALISTA_MASCOTAS'"
                     [class.seleccionado]="esPlanSeleccionado(plan)"
                   [attr.aria-pressed]="esPlanSeleccionado(plan)" (click)="seleccionarPlan(plan, $event)">
                   @if (esPlanSeleccionado(plan)) {
@@ -478,20 +477,38 @@
                     <span class="included-service"><i class="bi bi-check2"></i>{{ servicio.nombre }}</span>
                   }
                 }
-                @if (plan.tipoPlan === 'HUMANOS') {
+                @if (plan.tipoPlan === 'HUMANOS' || plan.tipoPlan === 'MASCOTAS') {
                   <span class="human-plan-action">
                     <span>{{ esPlanSeleccionado(plan) ? 'Plan seleccionado' : 'Seleccionar plan' }}</span>
                     <i class="bi" [class.bi-check-circle-fill]="esPlanSeleccionado(plan)" [class.bi-arrow-right]="!esPlanSeleccionado(plan)" aria-hidden="true"></i>
                   </span>
+                } @else if (plan.tipoPlan === 'MUTUALISTA_MASCOTAS' && esPlanSeleccionado(plan)) {
+                  <span class="pet-plan-action">
+                    <span>Plan seleccionado</span>
+                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                  </span>
                 }
               </button>
+              @if ((plan.tipoPlan === 'HUMANOS' || plan.tipoPlan === 'MASCOTAS') && esPlanSeleccionado(plan) && !$last) {
+                <div class="human-plan-mobile-actions">
+                  <button type="button" class="btn-primario" (click)="irPaso4()">
+                    Continuar <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                  </button>
+                </div>
+              } @else if (plan.tipoPlan === 'MUTUALISTA_MASCOTAS' && esPlanSeleccionado(plan)) {
+                <div class="human-plan-mobile-actions">
+                  <button type="button" class="btn-primario" (click)="enfocarDatosMascota()">
+                    Continuar <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                  </button>
+                </div>
+              }
             }
           </div>
         </section>
 
         @if (esMutualistaMascotas()) {
           <form [formGroup]="mascotaForm">
-            <h3>Datos de la mascota</h3>
+            <h3 id="datosMascotaTitulo">Datos de la mascota</h3>
             <div class="benef-row">
               <div class="benef-field">
                 <label for="mascotaNombre">Nombre *</label>

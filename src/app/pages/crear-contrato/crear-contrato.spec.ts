@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { CrearContratoComponent } from './crear-contrato';
@@ -55,6 +55,13 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.tiposPlan.map(tipo => tipo.clave)).toEqual(['MUTUALISTA', 'HUMANOS', 'MUTUALISTA_MASCOTAS', 'MASCOTAS']);
   });
 
+  it('permite seleccionar cada categoría de plan explícitamente', () => {
+    for (const tipo of component.tiposPlan) {
+      component.seleccionarTipoPlan(tipo.clave);
+      expect(component.tipoPlanActivo()).toBe(tipo.clave);
+    }
+  });
+
   it('desplaza la página hasta el plan elegido', () => {
     const plan = component.planSeleccionado()!;
     const scrollIntoView = vi.fn();
@@ -64,6 +71,20 @@ describe('Contrato mutualista de mascotas', () => {
 
     expect(component.planSeleccionado()).toBe(plan);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+  });
+
+  it('desplaza a los datos de la mascota sin avanzar el paso', () => {
+    const titulo = document.createElement('h3');
+    titulo.id = 'datosMascotaTitulo';
+    titulo.scrollIntoView = vi.fn();
+    document.body.appendChild(titulo);
+    component.paso.set(3);
+
+    component.enfocarDatosMascota();
+
+    expect(titulo.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+    expect(component.paso()).toBe(3);
+    titulo.remove();
   });
 
   it('desplaza a los servicios incluidos al elegir una forma de aportación', () => {
@@ -517,5 +538,46 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.puedeContinuarDocumentos()).toBe(false);
     expect(component.modalDocAbierto()).toBe(true);
     expect(component.errorDoc()).toContain('No se pudieron guardar');
+  });
+});
+
+describe('Tarjetas de previsión', () => {
+  it.each(['HUMANOS', 'MASCOTAS'] as const)('muestra el botón móvil de %s solo antes de la última tarjeta', tipoPlan => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([]), FormBuilder,
+      { provide: AuthService, useValue: {} },
+      { provide: PersonaService, useValue: {} },
+      { provide: DocumentoService, useValue: {} },
+      { provide: IneImageScannerService, useValue: { liberar: vi.fn() } },
+      { provide: HttpClient, useValue: {} },
+      { provide: ContratoService, useValue: {} }
+    ] });
+    const inicio = vi.spyOn(CrearContratoComponent.prototype, 'ngOnInit').mockImplementation(() => {});
+    const fixture = TestBed.createComponent(CrearContratoComponent);
+    const component = fixture.componentInstance;
+    const primerPlan = { id: 1, nombre: 'Primer plan', tipoPlan, precioTotal: 1000, mensualidad: 100, duracionMeses: 10, numeroBeneficiarios: 1, articulosIncluidos: [] };
+    const ultimoPlan = { ...primerPlan, id: 2, nombre: 'Último plan' };
+    component.loading.set(false);
+    component.paso.set(3);
+    component.tipoPlanActivo.set(tipoPlan);
+    component.planes.set([primerPlan]);
+    component.seleccionarPlan(primerPlan);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.human-plan-action').textContent).toContain('Plan seleccionado');
+    expect(fixture.nativeElement.querySelector('.human-plan-mobile-actions')).toBeNull();
+
+    component.planes.set([primerPlan, ultimoPlan]);
+    fixture.detectChanges();
+    const continuar = fixture.nativeElement.querySelector('.human-plan-mobile-actions button') as HTMLButtonElement;
+    expect(continuar).not.toBeNull();
+    const avanzar = vi.spyOn(component, 'irPaso4');
+    continuar.click();
+    expect(avanzar).toHaveBeenCalledOnce();
+
+    component.seleccionarPlan(ultimoPlan);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.human-plan-mobile-actions')).toBeNull();
+    inicio.mockRestore();
   });
 });

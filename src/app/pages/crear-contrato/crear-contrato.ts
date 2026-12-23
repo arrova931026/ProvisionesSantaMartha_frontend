@@ -167,12 +167,11 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   readonly frecuenciaPago = signal<FrecuenciaPago | null>(null);
   readonly tiposPlan: { clave: PlanTipo; nombre: string; nombreMovil: string; subtitulo: string; icono: string }[] = [
     { clave: 'MUTUALISTA', nombre: 'Mutualista', nombreMovil: 'Mutualista', subtitulo: 'Aportación solidaria', icono: 'bi-heart-pulse' },
-    { clave: 'HUMANOS', nombre: 'Previsión de Humanos', nombreMovil: 'Previsión', subtitulo: 'Protección para tu familia', icono: 'bi-people' },
+    { clave: 'HUMANOS', nombre: 'Previsión de Humanos', nombreMovil: 'Previsión humanos', subtitulo: 'Protección para tu familia', icono: 'bi-people' },
     { clave: 'MUTUALISTA_MASCOTAS', nombre: 'Mutualista de Mascotas', nombreMovil: 'Mutualista mascotas', subtitulo: 'Protección anual para tu mascota', icono: 'bi-heart' },
-    { clave: 'MASCOTAS', nombre: 'Previsión de Mascotas', nombreMovil: 'Mascotas', subtitulo: 'Cuidado para tu compañero', icono: 'bi-paw' }
+    { clave: 'MASCOTAS', nombre: 'Previsión de Mascotas', nombreMovil: 'Previsión Mascotas', subtitulo: 'Cuidado para tu compañero', icono: 'bi-paw' }
   ];
   readonly planesVisibles = computed(() => this.planes().filter(plan => plan.tipoPlan === this.tipoPlanActivo()));
-  private touchStartX: number | null = null;
 
   // ── Paso 3: beneficiarios ──
   readonly parentescos = signal<Parentesco[]>([]);
@@ -1221,6 +1220,11 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     (event?.currentTarget as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
   }
 
+  enfocarDatosMascota() {
+    if (this.paso() !== 3 || !this.esMutualistaMascotas()) return;
+    document.getElementById('datosMascotaTitulo')?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+  }
+
   seleccionarFrecuenciaPago(frecuencia: FrecuenciaPago) {
     this.frecuenciaPago.set(frecuencia);
     const planMutualista = this.planes().find(plan => plan.tipoPlan?.trim().toUpperCase() === 'MUTUALISTA');
@@ -1250,20 +1254,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       this.benefArray.clear();
     }
     if (cambioTipo) this.frecuenciaPago.set(null);
-  }
-
-  iniciarDeslizamientoPlan(event: TouchEvent) {
-    this.touchStartX = event.changedTouches[0]?.screenX ?? null;
-  }
-
-  terminarDeslizamientoPlan(event: TouchEvent) {
-    if (this.touchStartX === null) return;
-    const delta = event.changedTouches[0].screenX - this.touchStartX;
-    this.touchStartX = null;
-    if (Math.abs(delta) < 45) return;
-    const indiceActual = this.tiposPlan.findIndex(tipo => tipo.clave === this.tipoPlanActivo());
-    const indiceNuevo = Math.max(0, Math.min(this.tiposPlan.length - 1, indiceActual + (delta < 0 ? 1 : -1)));
-    if (indiceNuevo !== indiceActual) this.seleccionarTipoPlan(this.tiposPlan[indiceNuevo].clave);
   }
 
   private static readonly CUOTAS_POR_ANIO: Record<FrecuenciaPago, number> = {
