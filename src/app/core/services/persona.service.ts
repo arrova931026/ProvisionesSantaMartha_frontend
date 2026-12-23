@@ -40,6 +40,10 @@ export class PersonaService {
     return this.http.get<{ url: string }>(`${this.base}/me/foto`);
   }
 
+  eliminarFoto() {
+    return this.http.delete<void>(`${this.base}/me/foto`);
+  }
+
   eliminar(id: number) {
     return this.http.delete<void>(`${this.base}/${id}`);
   }

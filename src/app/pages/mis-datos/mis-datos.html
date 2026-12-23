@@ -141,6 +141,11 @@
   .foto-opcion-icon i { font-size:1.15rem; color:#fff; }
   .foto-opcion-txt strong { display:block; font-size:0.88rem; color:var(--gris-texto); }
   .foto-opcion-txt span { font-size:0.74rem; color:var(--gris-medio); }
+  .foto-eliminar-btn { width:100%; margin-top:18px; padding:8px 12px; border:1px solid #dc3545; border-radius:8px; background:#fff; color:#b02a37; font-size:0.82rem; cursor:pointer; }
+  .foto-eliminar-btn:hover:not(:disabled) { background:#fff2f3; }
+  .foto-eliminar-btn:disabled { opacity:0.5; cursor:not-allowed; }
+  .foto-confirmar-acciones { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+  .foto-confirmar-acciones .foto-eliminar-btn { width:auto; margin:0; }
 
   .camara-wrap { position:relative; background:#000; border-radius:12px; overflow:hidden; }
   .camara-wrap video { width:100%; display:block; max-height:280px; object-fit:cover; }
@@ -958,6 +963,20 @@
               <span>{{ isMobile ? 'Tómate una foto con la cámara frontal' : 'Captura con tu webcam' }}</span>
             </div>
           </button>
+          <button type="button" class="foto-eliminar-btn" [disabled]="!fotoUrl()" (click)="errorFoto.set(''); modoModal.set('confirmar-eliminar')">
+            <i class="bi bi-trash me-1"></i> Eliminar foto de perfil
+          </button>
+        }
+
+        @if (modoModal() === 'confirmar-eliminar') {
+          <p>¿Deseas eliminar tu foto de perfil?</p>
+          <div class="foto-confirmar-acciones">
+            <button type="button" class="btn-foto-sec" [disabled]="eliminandoFoto()" (click)="errorFoto.set(''); modoModal.set('opciones')">Cancelar</button>
+            <button type="button" class="foto-eliminar-btn" [disabled]="eliminandoFoto()" (click)="eliminarFoto()">
+              @if (eliminandoFoto()) { <span class="spinner-border spinner-border-sm"></span> Eliminando... }
+              @else { <i class="bi bi-trash me-1"></i> Eliminar foto }
+            </button>
+          </div>
         }
 
         <!-- CÁMARA -->

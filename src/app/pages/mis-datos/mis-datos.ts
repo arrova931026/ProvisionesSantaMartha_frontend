@@ -123,9 +123,10 @@ export class MisDatosComponent implements OnInit, OnDestroy {
   // ── Foto de perfil ──
   readonly fotoUrl = signal<string | null>(null);
   readonly mostrarModalFoto = signal(false);
-  readonly modoModal = signal<'opciones' | 'camara' | 'preview'>('opciones');
+  readonly modoModal = signal<'opciones' | 'camara' | 'preview' | 'confirmar-eliminar'>('opciones');
   readonly fotoPreviewUrl = signal<string | null>(null);
   readonly subiendoFoto = signal(false);
+  readonly eliminandoFoto = signal(false);
   readonly errorFoto = signal('');
   readonly isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   private stream: MediaStream | null = null;
@@ -250,6 +251,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
   }
 
   cerrarModalFoto() {
+    if (this.eliminandoFoto()) return;
     this.detenerCamara();
     this.mostrarModalFoto.set(false);
     this.fotoPreviewUrl.set(null);
@@ -330,6 +332,25 @@ export class MisDatosComponent implements OnInit, OnDestroy {
         this.subiendoFoto.set(false);
         const msg = err?.error?.error ?? err?.error?.message ?? 'Error al subir la foto. Inténtalo de nuevo.';
         this.errorFoto.set(msg);
+      }
+    });
+  }
+
+  eliminarFoto() {
+    if (!this.fotoUrl() || this.eliminandoFoto()) return;
+    this.eliminandoFoto.set(true);
+    this.errorFoto.set('');
+    this.personaService.eliminarFoto().subscribe({
+      next: () => {
+        this.fotoUrl.set(null);
+        this.eliminandoFoto.set(false);
+        this.cerrarModalFoto();
+        this.successMsg.set('Foto eliminada correctamente');
+        setTimeout(() => this.successMsg.set(''), 4000);
+      },
+      error: (err) => {
+        this.eliminandoFoto.set(false);
+        this.errorFoto.set(err?.error?.error ?? err?.error?.message ?? 'Error al eliminar la foto. Inténtalo de nuevo.');
       }
     });
   }
