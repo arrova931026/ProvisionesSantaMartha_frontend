@@ -55,6 +55,60 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.tiposPlan.map(tipo => tipo.clave)).toEqual(['MUTUALISTA', 'HUMANOS', 'MUTUALISTA_MASCOTAS', 'MASCOTAS']);
   });
 
+  it('desplaza la página hasta el plan elegido', () => {
+    const plan = component.planSeleccionado()!;
+    const scrollIntoView = vi.fn();
+    const event = { currentTarget: { scrollIntoView } } as unknown as Event;
+
+    component.seleccionarPlan(plan, event);
+
+    expect(component.planSeleccionado()).toBe(plan);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+  });
+
+  it('desplaza a los servicios incluidos al elegir una forma de aportación', () => {
+    const cobertura = document.createElement('section');
+    cobertura.id = 'mutualista-coverage';
+    cobertura.scrollIntoView = vi.fn();
+    document.body.appendChild(cobertura);
+    component.paso.set(3);
+    component.tipoPlanActivo.set('MUTUALISTA');
+    component.planes.set([{
+      id: 1, nombre: 'Mutualista', tipoPlan: 'MUTUALISTA', precioTotal: 365,
+      mensualidad: 30.42, duracionMeses: 12, numeroBeneficiarios: 1, articulosIncluidos: []
+    }]);
+
+    component.seleccionarFrecuenciaPago('MENSUAL');
+    vi.runOnlyPendingTimers();
+
+    expect(component.frecuenciaPago()).toBe('MENSUAL');
+    expect(cobertura.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+    cobertura.remove();
+  });
+
+  it.each(['HUMANOS', 'MASCOTAS'] as const)('agrega beneficiarios de %s solo cuando se solicitan', tipoPlan => {
+    component.docs.set([{ clave: 'INE', etiqueta: 'INE', subido: true }]);
+    component.seleccionarPlan({
+      id: 1, nombre: 'Plan de prueba', tipoPlan, precioTotal: 1000,
+      mensualidad: 100, duracionMeses: 10, numeroBeneficiarios: 2, articulosIncluidos: []
+    });
+
+    component.irPaso4();
+    expect(component.paso()).toBe(4);
+    expect(component.benefArray.length).toBe(0);
+
+    component.agregarBeneficiarioForm();
+    component.benefArray.at(0).get('nombre')?.setValue('Ejemplo');
+    component.paso.set(3);
+    component.irPaso4();
+    expect(component.benefArray.length).toBe(1);
+    expect(component.benefArray.at(0).get('nombre')?.value).toBe('Ejemplo');
+
+    component.agregarBeneficiarioForm();
+    component.agregarBeneficiarioForm();
+    expect(component.benefArray.length).toBe(2);
+  });
+
   it('bloquea continuar mientras la INE no esté cargada', () => {
     component.docs.set([{ clave: 'INE', etiqueta: 'Credencial INE / IFE', subido: false }]);
 
@@ -133,6 +187,47 @@ describe('Contrato mutualista de mascotas', () => {
     vi.unstubAllGlobals();
   });
 
+  it('solicita cámara y micrófono y permite reintentar tras denegar permisos', async () => {
+    const detener = vi.fn();
+    const stream = { getTracks: () => [{ stop: detener }] } as unknown as MediaStream;
+    const solicitar = vi.fn()
+      .mockRejectedValueOnce(new DOMException('Permiso denegado', 'NotAllowedError'))
+      .mockResolvedValueOnce(stream);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: solicitar } });
+    component.paso.set(2);
+
+    await component._iniciarCamaraVideo();
+
+    expect(solicitar).toHaveBeenCalledWith(expect.objectContaining({ audio: true, video: expect.any(Object) }));
+    expect(component.permisoVideoRequerido()).toBe(true);
+    expect(component.solicitandoVideo()).toBe(false);
+
+    await component._iniciarCamaraVideo();
+
+    expect(component.permisoVideoRequerido()).toBe(false);
+    expect(component.errorVideo()).toBe('');
+    component._detenerCamaraVideo();
+    expect(detener).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('desplaza al encabezado de consentimiento en móvil', () => {
+    Object.defineProperty(component, 'isMobile', { value: true });
+    component.docs.set([{ clave: 'INE', etiqueta: 'INE', subido: true }]);
+    component.videoEstado.set('detenido');
+    component.videoSubido.set(true);
+    const titulo = document.createElement('h2');
+    titulo.id = 'videoConsentimientoTitulo';
+    titulo.scrollIntoView = vi.fn();
+    document.body.appendChild(titulo);
+
+    component.irPaso2();
+    vi.advanceTimersByTime(80);
+
+    expect(titulo.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    titulo.remove();
+  });
+
   it('abre el modal de INE sin abrir el selector de archivos', () => {
     const selector = vi.spyOn(component, 'abrirSelectorIne');
 
@@ -141,6 +236,53 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.modalDocAbierto()).toBe(true);
     expect(component.modoModalDoc()).toBe('opciones');
     expect(selector).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['superior', 0, 20, [{ x: .1, y: .3 }, { x: .9, y: .3 }, { x: .9, y: .9 }, { x: .1, y: .9 }]],
+    ['inferior', 0, -20, [{ x: .1, y: .1 }, { x: .9, y: .1 }, { x: .9, y: .7 }, { x: .1, y: .7 }]],
+    ['izquierdo', 20, 0, [{ x: .3, y: .1 }, { x: .9, y: .1 }, { x: .9, y: .9 }, { x: .3, y: .9 }]],
+    ['derecho', -20, 0, [{ x: .1, y: .1 }, { x: .7, y: .1 }, { x: .7, y: .9 }, { x: .1, y: .9 }]]
+  ] as const)('ajusta el borde %s manteniendo el rectángulo', (borde, deltaX, deltaY, esperadas) => {
+    component.ineCorners.set([{ x: .1, y: .1 }, { x: .9, y: .1 }, { x: .9, y: .9 }, { x: .1, y: .9 }]);
+    const target = {
+      closest: () => ({ getBoundingClientRect: () => ({ width: 100, height: 100 }) }),
+      setPointerCapture: vi.fn()
+    };
+    const evento = (type: string, clientX: number, clientY: number) => ({
+      type, clientX, clientY, pointerId: 1, currentTarget: target, preventDefault: vi.fn()
+    }) as unknown as PointerEvent;
+
+    component.moverLineaIne(borde, evento('pointerdown', 50, 50));
+    component.moverLineaIne(borde, evento('pointermove', 50 + deltaX, 50 + deltaY));
+
+    component.ineCorners().forEach((corner, index) => {
+      expect(corner.x).toBeCloseTo(esperadas[index].x);
+      expect(corner.y).toBeCloseTo(esperadas[index].y);
+    });
+  });
+
+  it('evita que las líneas se crucen y permite ajustarlas con el teclado', () => {
+    component.ineCorners.set([{ x: .1, y: .1 }, { x: .9, y: .1 }, { x: .9, y: .9 }, { x: .1, y: .9 }]);
+    const target = {
+      closest: () => ({ getBoundingClientRect: () => ({ width: 100, height: 100 }) }),
+      setPointerCapture: vi.fn()
+    };
+    const evento = (type: string, clientX: number) => ({
+      type, clientX, clientY: 50, pointerId: 1, currentTarget: target, preventDefault: vi.fn()
+    }) as unknown as PointerEvent;
+    component.moverLineaIne('izquierdo', evento('pointerdown', 10));
+    component.moverLineaIne('izquierdo', evento('pointermove', 150));
+    expect(component.ineCorners()[0].x).toBeCloseTo(.88);
+    expect(component.ineCorners()[3].x).toBeCloseTo(.88);
+    component.moverLineaIne('izquierdo', evento('pointerup', 150));
+    component.moverLineaIne('izquierdo', evento('pointermove', 10));
+    expect(component.ineCorners()[0].x).toBeCloseTo(.88);
+
+    const teclado = { key: 'ArrowLeft', preventDefault: vi.fn() } as unknown as KeyboardEvent;
+    component.ajustarLineaIneConTeclado('izquierdo', teclado);
+    expect(component.ineCorners()[0].x).toBeCloseTo(.87);
+    expect(teclado.preventDefault).toHaveBeenCalledOnce();
   });
 
   it('espera la selección manual del reverso después de recortar el anverso', async () => {

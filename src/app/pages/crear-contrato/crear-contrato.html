@@ -216,20 +216,20 @@
         <div class="wc-header">
           <i class="bi bi-camera-video wc-icon"></i>
           <div>
-            <h2>Video de Consentimiento</h2>
+            <h2 id="videoConsentimientoTitulo">Video de Consentimiento</h2>
             <p>Grabe un video leyendo la leyenda en voz alta. Máximo 30 segundos.</p>
           </div>
-        </div>
-
-        <!-- Leyenda -->
-        <div class="leyenda-box">
-          <p class="leyenda-label"><i class="bi bi-mic me-1"></i>Lea la siguiente leyenda en voz alta:</p>
-          <p class="leyenda-texto">“{{ leyendaConsentimiento() }}”</p>
         </div>
 
         <!-- Vista de cámara / reproducción -->
         <div class="video-wrap">
           <video id="videoConsentimiento" autoplay playsinline class="video-preview"></video>
+          @if (videoEstado() !== 'detenido') {
+            <div class="leyenda-box">
+              <p class="leyenda-label"><i class="bi bi-mic me-1"></i>Lea la siguiente leyenda en voz alta:</p>
+              <p class="leyenda-texto">“{{ leyendaConsentimiento() }}”</p>
+            </div>
+          }
           @if (videoEstado() === 'grabando') {
             <div class="video-countdown">{{ segundosRestantes() }}</div>
             <div class="video-rec-indicator"><span class="rec-dot"></span>REC</div>
@@ -243,7 +243,7 @@
         <!-- Controles de grabación -->
         <div class="video-controls">
           @if (videoEstado() === 'listo') {
-            <button class="btn-grabar" (click)="iniciarGrabacion()">
+            <button class="btn-grabar" (click)="iniciarGrabacion()" [disabled]="solicitandoVideo() || permisoVideoRequerido()">
               <i class="bi bi-record-circle me-2"></i>Iniciar Grabación
             </button>
           }
@@ -383,7 +383,7 @@
           }
 
           @if (tipoPlanActivo() === 'MUTUALISTA') {
-            <section class="mutualista-coverage" aria-labelledby="mutualista-coverage-title">
+            <section id="mutualista-coverage" class="mutualista-coverage" aria-labelledby="mutualista-coverage-title">
               <div class="coverage-heading">
                 <span class="coverage-mark" aria-hidden="true">SH</span>
                 <div>
@@ -434,11 +434,18 @@
             @for (plan of planesVisibles(); track plan.tipoPlan + ':' + plan.id) {
                 <button type="button" class="plan-card" [class.human-plan-card]="plan.tipoPlan === 'HUMANOS'"
                     [class.seleccionado]="esPlanSeleccionado(plan)"
-                    [attr.aria-pressed]="esPlanSeleccionado(plan)" (click)="seleccionarPlan(plan)">
+                  [attr.aria-pressed]="esPlanSeleccionado(plan)" (click)="seleccionarPlan(plan, $event)">
                   @if (esPlanSeleccionado(plan)) {
                   <span class="plan-check"><i class="bi bi-check-circle-fill"></i></span>
                 }
-                <span class="plan-card-eyebrow">{{ esTipoMascotas(tipoPlanActivo()) ? 'Cremación para mascotas' : (tipoPlanActivo() === 'MUTUALISTA' ? 'Protección mutualista' : 'Previsión funeraria') }}</span>
+                @if (plan.tipoPlan === 'HUMANOS') {
+                  <span class="human-plan-heading">
+                    <span class="human-plan-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+                    <span class="plan-card-eyebrow">Previsión funeraria</span>
+                  </span>
+                } @else {
+                  <span class="plan-card-eyebrow">{{ esTipoMascotas(tipoPlanActivo()) ? 'Cremación para mascotas' : (tipoPlanActivo() === 'MUTUALISTA' ? 'Protección mutualista' : 'Previsión funeraria') }}</span>
+                }
                 <span class="plan-nombre">{{ plan.nombre.replace('Mascotas - ', '') }}</span>
                 @if (plan.descripcion) {
                   <span class="plan-desc">{{ plan.descripcion }}</span>
@@ -456,9 +463,11 @@
                   <span class="plan-detalle"><i class="bi bi-arrow-repeat"></i>{{ formatMoney(montoCuota(plan)) }} / {{ frecuenciaTexto() }}</span>
                 } @else {
                   @if (plan.tipoPlan === 'HUMANOS') {
-                    <span class="plan-detalle"><i class="bi bi-calendar3"></i>{{ plan.duracionMeses }} meses</span>
-                    <span class="plan-detalle"><i class="bi bi-people"></i>{{ plan.numeroBeneficiarios }} beneficiario(s)</span>
-                    <span class="plan-detalle"><i class="bi bi-cash"></i>{{ formatMoney(plan.mensualidad) }} / mes</span>
+                    <span class="human-plan-details">
+                      <span class="human-plan-detail"><span><i class="bi bi-calendar3" aria-hidden="true"></i> Duración</span><strong>{{ plan.duracionMeses }} meses</strong></span>
+                      <span class="human-plan-detail"><span><i class="bi bi-people" aria-hidden="true"></i> Beneficiarios</span><strong>{{ plan.numeroBeneficiarios }}</strong></span>
+                    </span>
+                    <span class="human-plan-monthly"><span>Mensualidad</span><strong>{{ formatMoney(plan.mensualidad) }} <small>/ mes</small></strong></span>
                   } @else if (plan.tipoPlan === 'MASCOTAS') {
                     <span class="plan-detalle"><i class="bi bi-heart"></i>Recolección, cremación, urna y constancia</span>
                   }
@@ -468,6 +477,12 @@
                   @for (servicio of plan.articulosIncluidos; track servicio.nombre) {
                     <span class="included-service"><i class="bi bi-check2"></i>{{ servicio.nombre }}</span>
                   }
+                }
+                @if (plan.tipoPlan === 'HUMANOS') {
+                  <span class="human-plan-action">
+                    <span>{{ esPlanSeleccionado(plan) ? 'Plan seleccionado' : 'Seleccionar plan' }}</span>
+                    <i class="bi" [class.bi-check-circle-fill]="esPlanSeleccionado(plan)" [class.bi-arrow-right]="!esPlanSeleccionado(plan)" aria-hidden="true"></i>
+                  </span>
                 }
               </button>
             }
@@ -509,7 +524,7 @@
         }
 
         <div class="wizard-actions">
-          <button class="btn-secundario" (click)="paso.set(2)">
+          <button class="btn-secundario" (click)="volverAPaso(2)">
             <i class="bi bi-arrow-left me-1"></i>Atrás
           </button>
           <button class="btn-primario" (click)="irPaso4()" [disabled]="!planSeleccionado()">
@@ -537,8 +552,8 @@
             } @else if (!esMutualistaMascotas()) {
               <p>
               El plan <strong>{{ planSeleccionado()!.nombre }}</strong> permite
-              <strong>{{ maxBeneficiarios() }}</strong> beneficiario(s).
-              Solo el teléfono es opcional.
+              <strong>{{ maxBeneficiarios() }}</strong> beneficiario(s),
+              ó puedes agregarlos mas tarde.
               </p>
             }
           </div>
@@ -630,7 +645,7 @@
                     <input type="date" formControlName="fechaNacimiento">
                   </div>
                   <div class="benef-field">
-                    <label>Teléfono</label>
+                    <label>Teléfono(opcional)</label>
                     <input formControlName="telefono" placeholder="10 dígitos" maxlength="10" inputmode="numeric">
                   </div>
                   <div class="benef-field">
@@ -823,23 +838,48 @@
             <span>{{ ineLado() === 'frente' ? '1 de 2' : '2 de 2' }}</span>
             <strong>{{ ineLado() === 'frente' ? 'Frente de la INE' : 'Reverso de la INE' }}</strong>
           </div>
-          <p class="dm-edit-hint"><i class="bi bi-crop me-1"></i>Ajusta las cuatro esquinas para eliminar el fondo sobrante.</p>
+          <p class="dm-edit-hint"><i class="bi bi-crop me-1"></i>{{ isMobile ? 'Ajusta las líneas para eliminar el fondo sobrante.' : 'Ajusta las cuatro esquinas para eliminar el fondo sobrante.' }}</p>
           @if (docPreviewUrl()) {
             <div class="ine-editor-scroll">
               <div class="ine-editor-stage">
                 <img [src]="docPreviewUrl()" [alt]="ineLado() === 'frente' ? 'Frente de la credencial' : 'Reverso de la credencial'" class="ine-editor-image">
                 @if (ineCorners().length === 4) {
-                  <svg class="ine-editor-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                    <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
-                  </svg>
-                  @for (corner of ineCorners(); track $index) {
-                    <button type="button" class="ine-corner-handle"
-                            [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100"
-                            [attr.aria-label]="'Mover esquina ' + ($index + 1)"
-                            (pointerdown)="moverEsquinaIne($index, $event)"
-                            (pointermove)="moverEsquinaIne($index, $event)"
-                            (pointerup)="moverEsquinaIne($index, $event)"
-                            (pointercancel)="moverEsquinaIne($index, $event)"></button>
+                  @if (isMobile) {
+                    @for (borde of bordesRecorteIne; track borde) {
+                      <button type="button" class="ine-crop-line"
+                              [class.horizontal]="borde === 'superior' || borde === 'inferior'"
+                              [class.vertical]="borde === 'izquierdo' || borde === 'derecho'"
+                              [style.left.%]="(borde === 'derecho' ? ineCorners()[1].x : ineCorners()[0].x) * 100"
+                              [style.top.%]="(borde === 'inferior' ? ineCorners()[2].y : ineCorners()[0].y) * 100"
+                              [style.width.%]="borde === 'superior' || borde === 'inferior' ? (ineCorners()[1].x - ineCorners()[0].x) * 100 : null"
+                              [style.height.%]="borde === 'izquierdo' || borde === 'derecho' ? (ineCorners()[2].y - ineCorners()[0].y) * 100 : null"
+                              role="slider" [attr.aria-orientation]="borde === 'superior' || borde === 'inferior' ? 'vertical' : 'horizontal'"
+                              [attr.aria-valuemin]="borde === 'inferior' ? (ineCorners()[0].y + .02) * 100 : borde === 'derecho' ? (ineCorners()[0].x + .02) * 100 : 0"
+                              [attr.aria-valuemax]="borde === 'superior' ? (ineCorners()[2].y - .02) * 100 : borde === 'izquierdo' ? (ineCorners()[1].x - .02) * 100 : 100"
+                              [attr.aria-valuenow]="(borde === 'superior' ? ineCorners()[0].y : borde === 'inferior' ? ineCorners()[2].y : borde === 'izquierdo' ? ineCorners()[0].x : ineCorners()[1].x) * 100"
+                              [attr.aria-label]="'Ajustar borde ' + borde"
+                              (pointerdown)="moverLineaIne(borde, $event)"
+                              (pointermove)="moverLineaIne(borde, $event)"
+                              (pointerup)="moverLineaIne(borde, $event)"
+                              (pointercancel)="moverLineaIne(borde, $event)"
+                              (keydown)="ajustarLineaIneConTeclado(borde, $event)"></button>
+                    }
+                    @for (corner of ineCorners(); track $index) {
+                      <span class="ine-crop-intersection" [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100" aria-hidden="true"></span>
+                    }
+                  } @else {
+                    <svg class="ine-editor-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                      <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
+                    </svg>
+                    @for (corner of ineCorners(); track $index) {
+                      <button type="button" class="ine-corner-handle"
+                              [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100"
+                              [attr.aria-label]="'Mover esquina ' + ($index + 1)"
+                              (pointerdown)="moverEsquinaIne($index, $event)"
+                              (pointermove)="moverEsquinaIne($index, $event)"
+                              (pointerup)="moverEsquinaIne($index, $event)"
+                              (pointercancel)="moverEsquinaIne($index, $event)"></button>
+                    }
                   }
                 }
               </div>
@@ -1148,6 +1188,7 @@
 .frequency-options button span { font-size: .74rem; }
 .frequency-options button strong { color: #19343b; font-size: .94rem; }
 .frequency-options button.activa { border-color: #247b88; background: #e8f4f2; box-shadow: inset 0 0 0 1px #247b88; }
+#mutualista-coverage { scroll-margin-top: 16px; }
 .empty-plans { margin: 18px 0; padding: 22px; border: 1px dashed #cbd6d9; border-radius: 10px; color: #748087; text-align: center; }
 .plan-card {
   display: flex;
@@ -1164,6 +1205,7 @@
   cursor: pointer;
   transition: all .2s;
   position: relative;
+  scroll-margin-top: 16px;
 }
 .plan-card:hover { border-color: var(--azul-medio, #3a8fc7); box-shadow: 0 4px 14px rgba(30,111,163,.12); }
 .plan-card.seleccionado { border-color: var(--azul-principal, #1e6fa3); background: #f0f8ff; }
@@ -1489,25 +1531,29 @@
 
 /* ── Video de consentimiento ──────────────────────────────────── */
 .leyenda-box {
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-left: 3px solid var(--azul-principal, #1e6fa3);
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  max-height: 45%;
+  overflow-y: auto;
+  background: rgba(15, 25, 30, .82);
+  border-left: 3px solid #77c8dc;
   border-radius: 8px;
-  padding: 14px 16px;
-  margin-bottom: 20px;
+  padding: 10px 12px;
   text-align: center;
 }
 .leyenda-label {
   font-size: 0.78rem;
   font-weight: 500;
-  color: #6c757d;
-  margin-bottom: 8px;
+  color: #d7e5e8;
+  margin-bottom: 4px;
 }
 .leyenda-texto {
   font-size: 0.92rem;
   font-weight: 400;
-  color: #343a40;
-  line-height: 1.65;
+  color: #fff;
+  line-height: 1.45;
   margin: 0;
   font-style: italic;
 }
@@ -1588,6 +1634,8 @@
   transition: background .2s;
 }
 .btn-grabar:hover { background: #c0392b; }
+.btn-grabar:disabled { opacity: .6; cursor: not-allowed; }
+#videoConsentimientoTitulo { scroll-margin-top: 20px; }
 .btn-detener {
   border: none;
   background: #e74c3c;

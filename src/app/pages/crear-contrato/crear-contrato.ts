@@ -129,11 +129,21 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   readonly ineDetecting = signal(false);
   readonly ineFrameAnalysis = signal<IneFrameAnalysis | null>(null);
   readonly ineCorners = signal<IneScannerPoint[]>([]);
+  readonly bordesRecorteIne = ['superior', 'derecho', 'inferior', 'izquierdo'] as const;
   readonly ineLado = signal<'frente' | 'reverso'>('frente');
   private ineAnversoFile: File | null = null;
   private ineReversoFile: File | null = null;
   private ineSourceFile: File | null = null;
   private draggedIneCorner: number | null = null;
+  private ineLineDrag: {
+    borde: 'superior' | 'derecho' | 'inferior' | 'izquierdo';
+    pointerId: number;
+    inicioX: number;
+    inicioY: number;
+    ancho: number;
+    alto: number;
+    esquinas: IneScannerPoint[];
+  } | null = null;
   private ineCameraScanTimer: ReturnType<typeof setInterval> | null = null;
   private ineCameraScanBusy = false;
   private ineCameraGeneration = 0;
@@ -218,6 +228,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   readonly videoSubido = signal(false);
   readonly subiendoVideo = signal(false);
   readonly errorVideo = signal('');
+  readonly permisoVideoRequerido = signal(false);
+  readonly solicitandoVideo = signal(false);
   readonly segundosRestantes = signal(30);
   private videoStream: MediaStream | null = null;
   private videoCameraVersion = 0;
@@ -231,7 +243,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     const nombre = [p.nombre, p.apPaterno, p.apMaterno].filter(Boolean).join(' ');
     const curp = p.curp ?? '(sin CURP registrado)';
     //return `Yo ${nombre} con CURP ${curp} declaro que todos los datos que proporciono son veraderos`;
-    return `Yo ${nombre} declaro que todos los datos que proporciono son veraderos`;
+    return `Yo ${nombre} declaro que todos los datos que proporciono son verdaderos`;
   });
 
   // ── Detección de móvil (≤768px) para mostrar la barra inferior ──────────
@@ -545,6 +557,59 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     } finally {
       this.ineDetecting.set(false);
     }
+  }
+
+  moverLineaIne(borde: 'superior' | 'derecho' | 'inferior' | 'izquierdo', event: PointerEvent) {
+    const target = event.currentTarget as HTMLElement;
+    if (event.type === 'pointerdown') {
+      const rect = target.closest('.ine-editor-stage')?.getBoundingClientRect();
+      if (!rect || !rect.width || !rect.height || this.ineCorners().length !== 4) return;
+      this.ineLineDrag = {
+        borde, pointerId: event.pointerId, inicioX: event.clientX, inicioY: event.clientY,
+        ancho: rect.width, alto: rect.height, esquinas: this.ineCorners().map(corner => ({ ...corner }))
+      };
+      target.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    const drag = this.ineLineDrag;
+    if (!drag || drag.borde !== borde || drag.pointerId !== event.pointerId) return;
+    if (event.type === 'pointerup' || event.type === 'pointercancel') {
+      this.ineLineDrag = null;
+      return;
+    }
+    const horizontal = borde === 'superior' || borde === 'inferior';
+    const inicial = horizontal
+      ? drag.esquinas[borde === 'superior' ? 0 : 2].y
+      : drag.esquinas[borde === 'izquierdo' ? 0 : 1].x;
+    const cambio = horizontal ? (event.clientY - drag.inicioY) / drag.alto : (event.clientX - drag.inicioX) / drag.ancho;
+    this.ajustarBordeIne(borde, inicial + cambio, drag.esquinas);
+  }
+
+  ajustarLineaIneConTeclado(borde: 'superior' | 'derecho' | 'inferior' | 'izquierdo', event: KeyboardEvent) {
+    const horizontal = borde === 'superior' || borde === 'inferior';
+    const disminuir = horizontal ? event.key === 'ArrowUp' : event.key === 'ArrowLeft';
+    const aumentar = horizontal ? event.key === 'ArrowDown' : event.key === 'ArrowRight';
+    if (!disminuir && !aumentar) return;
+    const esquinas = this.ineCorners();
+    if (esquinas.length !== 4) return;
+    const actual = horizontal ? esquinas[borde === 'superior' ? 0 : 2].y : esquinas[borde === 'izquierdo' ? 0 : 1].x;
+    this.ajustarBordeIne(borde, actual + (aumentar ? .01 : -.01), esquinas);
+    event.preventDefault();
+  }
+
+  private ajustarBordeIne(borde: 'superior' | 'derecho' | 'inferior' | 'izquierdo', valor: number, esquinas: IneScannerPoint[]) {
+    const izquierda = esquinas[0].x, derecha = esquinas[1].x;
+    const arriba = esquinas[0].y, abajo = esquinas[2].y;
+    if (borde === 'superior') valor = Math.max(0, Math.min(abajo - .02, valor));
+    if (borde === 'inferior') valor = Math.min(1, Math.max(arriba + .02, valor));
+    if (borde === 'izquierdo') valor = Math.max(0, Math.min(derecha - .02, valor));
+    if (borde === 'derecho') valor = Math.min(1, Math.max(izquierda + .02, valor));
+    this.ineCorners.set(esquinas.map((corner, index) => {
+      if ((borde === 'superior' && index < 2) || (borde === 'inferior' && index >= 2)) return { ...corner, y: valor };
+      if ((borde === 'izquierdo' && (index === 0 || index === 3)) || (borde === 'derecho' && (index === 1 || index === 2))) return { ...corner, x: valor };
+      return { ...corner };
+    }));
   }
 
   moverEsquinaIne(index: number, event: PointerEvent) {
@@ -1151,8 +1216,9 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
 
   // ─── Paso 2 helpers ───────────────────────────────────────────────────────
 
-  seleccionarPlan(plan: Plan) {
+  seleccionarPlan(plan: Plan, event?: Event) {
     this.planSeleccionado.set(plan);
+    (event?.currentTarget as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
   }
 
   seleccionarFrecuenciaPago(frecuencia: FrecuenciaPago) {
@@ -1165,6 +1231,11 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
     this.errorMsg.set('');
     this.seleccionarPlan(planMutualista);
+    setTimeout(() => {
+      if (this.paso() === 3 && this.tipoPlanActivo() === 'MUTUALISTA') {
+        document.getElementById('mutualista-coverage')?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+      }
+    });
   }
 
   esPlanSeleccionado(plan: Plan): boolean {
@@ -1311,6 +1382,11 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   private mostrarVideoConsentimiento() {
+    if (this.isMobile) {
+      setTimeout(() => {
+        if (this.paso() === 2) document.getElementById('videoConsentimientoTitulo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
     if (this.videoEstado() === 'detenido' && this.videoUrl()) {
       setTimeout(() => {
         if (this.paso() !== 2) return;
@@ -1335,9 +1411,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     }
     this.paso.set(2);
     this.mostrarVideoConsentimiento();
-    if (this.isMobile) {
-      setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 80);
-    }
   }
 
   private async subirIneCompleta(anversoSeleccionado?: File | null, reversoSeleccionado?: File | null): Promise<void> {
@@ -1399,6 +1472,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     this.errorMsg.set('');
     this.errorVideo.set('');
     this.videoCameraVersion++;
+    this.solicitandoVideo.set(false);
     if (this.videoCountdownTimer) {
       clearInterval(this.videoCountdownTimer);
       this.videoCountdownTimer = null;
@@ -1435,9 +1509,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.esMutualistaMascotas() && !this.validarMascota()) return;
-    while (this.benefArray.length < this.maxBeneficiarios()) {
-      this.agregarBeneficiarioForm();
-    }
     this.paso.set(4);
   }
 
@@ -1457,12 +1528,17 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   async _iniciarCamaraVideo() {
     const version = ++this.videoCameraVersion;
     this.errorVideo.set('');
+    this.permisoVideoRequerido.set(false);
+    this.solicitandoVideo.set(true);
     this.videoEstado.set('listo');
     this.videoUrl.set(null);
     this.videoBlob.set(null);
     this.videoSubido.set(false);
     this.videoChunks = [];
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Para usar la cámara y el micrófono, abra la página mediante HTTPS en un navegador compatible.');
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: true
@@ -1477,15 +1553,21 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
         const v = document.getElementById('videoConsentimiento') as HTMLVideoElement;
         if (v) { v.srcObject = this.videoStream; v.muted = true; v.play(); }
       }, 200);
-    } catch {
+    } catch (error) {
       if (version === this.videoCameraVersion && this.paso() === 2) {
-        this.errorVideo.set('No se pudo acceder a la cámara o micrófono. Verifique los permisos del navegador.');
+        this.permisoVideoRequerido.set(true);
+        this.errorVideo.set(error instanceof Error && error.name === 'Error'
+          ? error.message
+          : 'No se pudo acceder a la cámara o al micrófono. Permita ambos permisos en la configuración del navegador y vuelva a intentarlo.');
       }
+    } finally {
+      if (version === this.videoCameraVersion) this.solicitandoVideo.set(false);
     }
   }
 
   _detenerCamaraVideo() {
     this.videoCameraVersion++;
+    this.solicitandoVideo.set(false);
     if (this.videoCountdownTimer) { clearInterval(this.videoCountdownTimer); this.videoCountdownTimer = null; }
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
     if (this.videoStream) { this.videoStream.getTracks().forEach(t => t.stop()); this.videoStream = null; }
@@ -1500,11 +1582,11 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       ? 'video/webm;codecs=vp9,opus'
       : MediaRecorder.isTypeSupported('video/webm')
         ? 'video/webm'
-        : '';
+        : MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : '';
     this.mediaRecorder = new MediaRecorder(this.videoStream, mimeType ? { mimeType } : {});
     this.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) this.videoChunks.push(e.data); };
     this.mediaRecorder.onstop = () => {
-      const type = this.mediaRecorder?.mimeType || 'video/webm';
+      const type = this.mediaRecorder?.mimeType || this.videoChunks[0]?.type || 'video/webm';
       const blob = new Blob(this.videoChunks, { type });
       this.videoBlob.set(blob);
       const url = URL.createObjectURL(blob);
