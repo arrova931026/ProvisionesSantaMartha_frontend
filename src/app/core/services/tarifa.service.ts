@@ -30,6 +30,10 @@ export class TarifaService {
     return this.http.delete<void>(`${this.base}/planes/${id}`);
   }
 
+  eliminarPlan(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/planes/${id}/eliminar`);
+  }
+
   activarPlan(id: number): Observable<void> {
     return this.http.patch<void>(`${this.base}/planes/${id}/activar`, {});
   }

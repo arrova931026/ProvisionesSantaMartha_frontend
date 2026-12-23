@@ -862,6 +862,14 @@
                           <i class="bi bi-check-circle"></i>Activar
                         </button>
                       }
+                      <button class="btn-sh-primary" style="padding:5px 12px;font-size:0.74rem;background:var(--rojo-suave);color:var(--rojo);border:1px solid var(--rojo);"
+                              [disabled]="eliminandoPlanId() === p.id" (click)="eliminarPlan(p)">
+                        @if (eliminandoPlanId() === p.id) {
+                          <span class="spinner-border spinner-border-sm"></span>Eliminando...
+                        } @else {
+                          <i class="bi bi-trash"></i>Eliminar Plan
+                        }
+                      </button>
                     </div>
                   </div>
                 </div>

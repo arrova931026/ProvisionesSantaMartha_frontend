@@ -120,6 +120,7 @@ export class PanelAdminComponent implements OnInit {
   readonly errorTarifas = signal('');
   readonly tarifaMsg = signal('');
   readonly tarifaMsgTipo = signal<'success' | 'danger'>('success');
+  readonly eliminandoPlanId = signal<number | null>(null);
 
   // Mutualista
   aportacionAnualInput: number | null = null;
@@ -570,6 +571,26 @@ export class PanelAdminComponent implements OnInit {
     this.tarifaService.activarPlan(id).subscribe({
       next: () => { this.mostrarMsgTarifa('Plan activado.', 'success'); this.cargarTarifas(); },
       error: () => this.mostrarMsgTarifa('Error al activar el plan.', 'danger')
+    });
+  }
+
+  eliminarPlan(plan: TarifaPlan) {
+    const confirmado = window.confirm(
+      `¿Eliminar permanentemente el plan "${plan.nombre}"? Solo se puede eliminar si no tiene contratos asociados.`
+    );
+    if (!confirmado) return;
+
+    this.eliminandoPlanId.set(plan.id);
+    this.tarifaService.eliminarPlan(plan.id).subscribe({
+      next: () => {
+        this.eliminandoPlanId.set(null);
+        this.mostrarMsgTarifa('Plan eliminado permanentemente.', 'success');
+        this.cargarTarifas();
+      },
+      error: err => {
+        this.eliminandoPlanId.set(null);
+        this.mostrarMsgTarifa(err?.error?.message ?? 'No se pudo eliminar el plan.', 'danger');
+      }
     });
   }
 
