@@ -258,9 +258,9 @@ h1, h2, h3, h4, h5 {
 .ine-camera-outline polygon.ready, .ine-editor-outline polygon.ready { fill:rgba(22,139,210,.1); stroke:#168bd2; }
 .ine-scanner-hint { margin:0; text-align:center; color:#626f75; font-size:.82rem; line-height:1.4; }
 .ine-scanner-hint.ready { color:#147ab5; font-weight:700; }
-.ine-editor-scroll { max-height:55vh; overflow:auto; display:flex; justify-content:center; background:#151c1f; border-radius:9px; }
-.ine-editor-stage { position:relative; display:inline-block; max-width:100%; margin:auto; touch-action:none; }
-.ine-editor-image { display:block; width:auto; max-width:100%; max-height:54vh; object-fit:contain; user-select:none; pointer-events:none; }
+.ine-editor-scroll { max-height:55vh; display:flex; justify-content:center; }
+.ine-editor-stage { position:relative; display:inline-block; min-width:0; max-width:100%; margin:auto; touch-action:none; }
+.ine-editor-image { display:block; width:auto; height:auto; max-width:100%; max-height:55vh; object-fit:contain; user-select:none; pointer-events:none; }
 .ine-editor-outline { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .ine-corner-handle { position:absolute; z-index:2; width:32px; height:32px; margin:-16px 0 0 -16px; padding:0; border:2px solid #fff; border-radius:50%; background:#87939a; box-shadow:0 1px 5px rgba(0,0,0,.55); touch-action:none; cursor:move; }
 .ine-processing { display:flex; align-items:center; justify-content:center; gap:10px; min-height:50px; margin:16px 0; color:var(--azul-principal,#1e6fa3); font-weight:700; animation:ineFadeIn .24s ease both; }

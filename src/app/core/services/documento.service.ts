@@ -9,15 +9,21 @@ export class DocumentoService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/documentos`;
 
-  subirDocumento(personaId: number, clave: string, archivo: File, scanToken?: string): Observable<DocumentoItem> {
+  subirDocumento(personaId: number, clave: string, archivo: File): Observable<DocumentoItem> {
     const form = new FormData();
     form.append('archivo', archivo, archivo.name);
     const params = new URLSearchParams({ clave });
-    if (scanToken) params.set('scanToken', scanToken);
     return this.http.post<DocumentoItem>(
       `${this.base}/persona/${personaId}?${params.toString()}`,
       form
     );
+  }
+
+  subirIne(personaId: number, anverso: File, reverso: File): Observable<DocumentoItem> {
+    const form = new FormData();
+    form.append('anverso', anverso, anverso.name);
+    form.append('reverso', reverso, reverso.name);
+    return this.http.post<DocumentoItem>(`${this.base}/persona/${personaId}/ine`, form);
   }
 
   listar(personaId: number): Observable<DocumentoItem[]> {

@@ -29,20 +29,34 @@ async function handle(request: ScanRequest): Promise<void> {
       postMessage({ id: request.id, image }, [image]);
       return;
     }
-    const cv = await loadOpenCv();
     const loaded = await loadImage(request.buffer, request.task === 'analyze');
     try {
       if (request.task === 'analyze') {
-        postMessage({ id: request.id, analysis: analyze(cv, loaded.imageData) });
+        let cv: any = null;
+        try {
+          cv = await loadOpenCv();
+        } catch {
+          cv = null;
+        }
+        postMessage({ id: request.id, analysis: analyze(loaded.imageData, cv) });
         return;
       }
-      const result = await rectify(cv, loaded, request.corners ?? []);
+      let result: ArrayBuffer;
+      try {
+        const cv = await loadOpenCv();
+        result = await rectify(cv, loaded, request.corners ?? []);
+      } catch {
+        result = await cropFallback(loaded, request.corners ?? []);
+      }
       postMessage({ id: request.id, image: result }, [result]);
     } finally {
       loaded.bitmap.close();
     }
   } catch {
-    postMessage({ id: request.id, error: 'No se pudo procesar la imagen seleccionada.' });
+    const error = request.task === 'analyze'
+      ? 'No se pudo leer la imagen. Selecciona una fotografía JPG o PNG.'
+      : 'No se pudo recortar la imagen seleccionada.';
+    postMessage({ id: request.id, error });
   }
 }
 
@@ -74,7 +88,7 @@ function loadOpenCv(): Promise<any> {
           resolve(cv);
           return;
         }
-        const timeout = setTimeout(() => reject(new Error('OpenCV.js no terminó de inicializar.')), 20000);
+        const timeout = setTimeout(() => reject(new Error('OpenCV.js no terminó de inicializar.')), 8000);
         const initialized = cv.onRuntimeInitialized;
         cv.onRuntimeInitialized = () => {
           clearTimeout(timeout);
@@ -103,26 +117,33 @@ async function loadImage(buffer: ArrayBuffer, downsample: boolean): Promise<Load
   return { bitmap, canvas, imageData: context.getImageData(0, 0, canvas.width, canvas.height) };
 }
 
-function analyze(cv: any, imageData: ImageData): IneFrameAnalysis {
+function analyze(imageData: ImageData, cv?: any): IneFrameAnalysis {
   const width = imageData.width;
   const height = imageData.height;
   const quality = inspectPixels(imageData);
-  const corners = detectCorners(cv, imageData);
+  let corners: IneScannerPoint[] | null = null;
+  if (cv) {
+    try {
+      corners = detectCorners(cv, imageData);
+    } catch {
+      corners = null;
+    }
+  }
   if (!corners) {
     return {
       corners: defaultCorners(width, height), detected: false, aspectRatio: 0,
       sharpness: quality.sharpness, brightness: quality.brightness,
       centered: false, sizeValid: false, perspectiveValid: false, ready: false,
-      hint: quality.hint || 'Centra la credencial dentro del marco.'
+      hint: quality.hint || 'Ajusta manualmente las cuatro esquinas de la credencial.'
     };
   }
 
-  const directedRatio = landscapeRatio(corners);
+  const directedRatio = landscapeRatio(corners, width, height);
   const ratio = directedRatio >= 1 ? directedRatio : 1 / directedRatio;
   const horizontal = directedRatio >= 1;
-  const cardArea = polygonArea(corners) / (width * height);
-  const centerX = corners.reduce((sum, point) => sum + point.x, 0) / 4 / width;
-  const centerY = corners.reduce((sum, point) => sum + point.y, 0) / 4 / height;
+  const cardArea = polygonArea(corners);
+  const centerX = corners.reduce((sum, point) => sum + point.x, 0) / 4;
+  const centerY = corners.reduce((sum, point) => sum + point.y, 0) / 4;
   const centered = Math.abs(centerX - 0.5) <= 0.13 && Math.abs(centerY - 0.5) <= 0.18;
   const guideWidth = 0.86;
   const guideHeight = Math.min(1, guideWidth * width / (height * 1.586));
@@ -179,7 +200,7 @@ function detectCorners(cv: any, imageData: ImageData): IneScannerPoint[] | null 
         const areaRatio = area / (imageData.width * imageData.height);
         if (areaRatio < 0.08 || areaRatio > 0.95) continue;
         const points = orderCorners(approx.data32S, imageData.width, imageData.height);
-        const ratio = aspectRatio(points);
+        const ratio = aspectRatio(points, imageData.width, imageData.height);
         const ratioScore = 1 - Math.min(1, Math.abs(ratio - 1.586) / 1.586);
         const score = areaRatio * ratioScore;
         if (score > bestScore) {
@@ -255,14 +276,16 @@ function gray(data: Uint8ClampedArray, index: number): number {
   return 0.299 * data[index] + 0.587 * data[index + 1] + 0.114 * data[index + 2];
 }
 
-function aspectRatio(corners: IneScannerPoint[]): number {
-  const ratio = landscapeRatio(corners);
+function aspectRatio(corners: IneScannerPoint[], imageWidth = 1, imageHeight = 1): number {
+  const ratio = landscapeRatio(corners, imageWidth, imageHeight);
   return ratio >= 1 ? ratio : 1 / ratio;
 }
 
-function landscapeRatio(corners: IneScannerPoint[]): number {
-  const width = (distance(corners[0], corners[1]) + distance(corners[3], corners[2])) / 2;
-  const height = (distance(corners[0], corners[3]) + distance(corners[1], corners[2])) / 2;
+function landscapeRatio(corners: IneScannerPoint[], imageWidth = 1, imageHeight = 1): number {
+  const pointDistance = (a: IneScannerPoint, b: IneScannerPoint) =>
+    Math.hypot((a.x - b.x) * imageWidth, (a.y - b.y) * imageHeight);
+  const width = (pointDistance(corners[0], corners[1]) + pointDistance(corners[3], corners[2])) / 2;
+  const height = (pointDistance(corners[0], corners[3]) + pointDistance(corners[1], corners[2])) / 2;
   return width / height;
 }
 
@@ -288,6 +311,24 @@ function polygonArea(points: IneScannerPoint[]): number {
 
 function distance(a: IneScannerPoint, b: IneScannerPoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+async function cropFallback(loaded: LoadedImage, corners: IneScannerPoint[]): Promise<ArrayBuffer> {
+  if (corners.length !== 4) throw new Error('Se requieren cuatro esquinas.');
+  const left = Math.max(0, Math.min(...corners.map(point => point.x)) * loaded.bitmap.width);
+  const right = Math.min(loaded.bitmap.width, Math.max(...corners.map(point => point.x)) * loaded.bitmap.width);
+  const top = Math.max(0, Math.min(...corners.map(point => point.y)) * loaded.bitmap.height);
+  const bottom = Math.min(loaded.bitmap.height, Math.max(...corners.map(point => point.y)) * loaded.bitmap.height);
+  const width = Math.max(1, Math.round(right - left));
+  const height = Math.max(1, Math.round(bottom - top));
+  const targetWidth = Math.min(2400, Math.max(width, 1280));
+  const targetHeight = Math.max(1, Math.round(height * targetWidth / width));
+  const canvas = new OffscreenCanvas(targetWidth, targetHeight);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('No hay contexto de canvas disponible.');
+  context.drawImage(loaded.bitmap, left, top, width, height, 0, 0, targetWidth, targetHeight);
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.94 });
+  return blob.arrayBuffer();
 }
 
 async function rectify(cv: any, loaded: LoadedImage, corners: IneScannerPoint[]): Promise<ArrayBuffer> {

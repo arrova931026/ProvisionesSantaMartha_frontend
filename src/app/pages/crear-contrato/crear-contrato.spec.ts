@@ -11,18 +11,17 @@ import { DocumentoService } from '../../core/services/documento.service';
 import { ContratoService } from '../../core/services/contrato.service';
 import { PersonaResponse } from '../../core/models/persona.model';
 import { MUTUALISTA_MASCOTAS_DEFAULTS } from '../../core/models/tarifa.model';
-import { IneOcrService } from '../../core/services/ine-ocr.service';
 import { IneImageScannerService } from '../../core/services/ine-image-scanner.service';
-import { IneScanResponse } from '../../core/models/ine-scan.model';
 
 describe('Contrato mutualista de mascotas', () => {
   let component: CrearContratoComponent;
   const crear = vi.fn();
   const agregarBeneficiario = vi.fn();
   const subirDocumento = vi.fn();
+  const subirIne = vi.fn();
   const actualizarPersona = vi.fn();
-  const escanearIne = vi.fn();
   const liberarScanner = vi.fn();
+  const rectificarImagen = vi.fn();
   const mascota = { nombre: 'Luna', especie: 'Perro', raza: 'Mestiza', peso: 12.5, colorCaracteristicas: 'Blanca con manchas' };
 
   beforeEach(() => {
@@ -30,22 +29,16 @@ describe('Contrato mutualista de mascotas', () => {
     crear.mockReset().mockReturnValue(of({ id: 8, numeroContrato: 'PRUEBA' }));
     agregarBeneficiario.mockReset();
     subirDocumento.mockReset().mockReturnValue(of({ clave: 'INE' }));
+    subirIne.mockReset().mockReturnValue(of({ clave: 'INE' }));
     actualizarPersona.mockReset();
-    escanearIne.mockReset().mockReturnValue(of({
-      status: 'VALID_INE', classificationConfidence: 95,
-      fullName: 'JUAN EJEMPLO', address: 'CALLE FICTICIA 123',
-      birthDate: '1956-12-31', curp: 'GODE561231HDFXXX09',
-      fieldConfidence: { fullName: 95, address: 92, birthDate: 91, curp: 94 },
-      fieldsToReview: [], warnings: [], scanToken: 'test-scan-token'
-    } satisfies IneScanResponse));
     liberarScanner.mockReset();
+    rectificarImagen.mockReset();
     TestBed.configureTestingModule({ providers: [
       FormBuilder,
       { provide: AuthService, useValue: {} },
       { provide: PersonaService, useValue: { actualizar: actualizarPersona } },
-      { provide: DocumentoService, useValue: { subirDocumento } },
-      { provide: IneOcrService, useValue: { escanearAnverso: escanearIne } },
-      { provide: IneImageScannerService, useValue: { liberar: liberarScanner } },
+      { provide: DocumentoService, useValue: { subirDocumento, subirIne } },
+      { provide: IneImageScannerService, useValue: { liberar: liberarScanner, rectificar: rectificarImagen } },
       { provide: HttpClient, useValue: {} },
       { provide: Router, useValue: { navigate: vi.fn() } },
       { provide: ActivatedRoute, useValue: {} },
@@ -60,6 +53,240 @@ describe('Contrato mutualista de mascotas', () => {
 
   it('ordena la categoria antes de prevision de mascotas', () => {
     expect(component.tiposPlan.map(tipo => tipo.clave)).toEqual(['MUTUALISTA', 'HUMANOS', 'MUTUALISTA_MASCOTAS', 'MASCOTAS']);
+  });
+
+  it('bloquea continuar mientras la INE no esté cargada', () => {
+    component.docs.set([{ clave: 'INE', etiqueta: 'Credencial INE / IFE', subido: false }]);
+
+    component.irPaso2();
+
+    expect(component.paso()).toBe(1);
+    expect(component.puedeContinuarDocumentos()).toBe(false);
+  });
+
+  it('permite regresar directamente a los pasos anteriores sin saltar hacia adelante', () => {
+    component.loading.set(false);
+    component.paso.set(4);
+    expect(component.puedeVolverAPaso(1)).toBe(true);
+    expect(component.puedeVolverAPaso(2)).toBe(true);
+    expect(component.puedeVolverAPaso(3)).toBe(true);
+    expect(component.puedeVolverAPaso(4)).toBe(false);
+
+    component.volverAPaso(1);
+    expect(component.paso()).toBe(1);
+    component.volverAPaso(3);
+    expect(component.paso()).toBe(1);
+  });
+
+  it('conserva el video enviado al regresar al consentimiento', () => {
+    component.loading.set(false);
+    component.paso.set(4);
+    component.videoEstado.set('detenido');
+    component.videoSubido.set(true);
+    const iniciarCamara = vi.spyOn(component, '_iniciarCamaraVideo');
+
+    component.volverAPaso(2);
+
+    expect(component.paso()).toBe(2);
+    expect(component.videoSubido()).toBe(true);
+    expect(iniciarCamara).not.toHaveBeenCalled();
+  });
+
+  it('detiene la cámara al regresar desde consentimiento', () => {
+    component.loading.set(false);
+    component.paso.set(2);
+    const detenerCamara = vi.spyOn(component, '_detenerCamaraVideo');
+
+    component.volverAPaso(1);
+
+    expect(component.paso()).toBe(1);
+    expect(detenerCamara).toHaveBeenCalledOnce();
+  });
+
+  it('conserva el video enviado al avanzar de nuevo desde documentos', () => {
+    component.docs.set([{ clave: 'INE', etiqueta: 'INE', subido: true }]);
+    component.videoEstado.set('detenido');
+    component.videoSubido.set(true);
+    const iniciarCamara = vi.spyOn(component, '_iniciarCamaraVideo');
+
+    component.irPaso2();
+
+    expect(component.paso()).toBe(2);
+    expect(component.videoSubido()).toBe(true);
+    expect(iniciarCamara).not.toHaveBeenCalled();
+  });
+
+  it('libera la cámara si se concede después de salir del consentimiento', async () => {
+    let resolverCamara!: (stream: MediaStream) => void;
+    const detener = vi.fn();
+    const stream = { getTracks: () => [{ stop: detener }] } as unknown as MediaStream;
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => new Promise<MediaStream>(resolve => { resolverCamara = resolve; }) } });
+    component.loading.set(false);
+    component.paso.set(2);
+
+    const inicio = component._iniciarCamaraVideo();
+    component.volverAPaso(1);
+    resolverCamara(stream);
+    await inicio;
+
+    expect(detener).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('abre el modal de INE sin abrir el selector de archivos', () => {
+    const selector = vi.spyOn(component, 'abrirSelectorIne');
+
+    component.abrirModalDoc('INE', 'Credencial INE / IFE');
+
+    expect(component.modalDocAbierto()).toBe(true);
+    expect(component.modoModalDoc()).toBe('opciones');
+    expect(selector).not.toHaveBeenCalled();
+  });
+
+  it('espera la selección manual del reverso después de recortar el anverso', async () => {
+    const anverso = new File(['front'], 'ine-anverso.jpg', { type: 'image/jpeg' });
+    const selector = vi.spyOn(component, 'abrirSelectorIne');
+    rectificarImagen.mockResolvedValue(anverso);
+    component.modalDocClave.set('INE');
+    component.ineCorners.set([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+    (component as any).ineSourceFile = anverso;
+
+    component.aplicarEdicionDoc();
+    expect(component.ineTransition()).toBe('recuperando');
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(component.ineTransition()).toBe('listo');
+    expect(component.ineLado()).toBe('frente');
+    await vi.advanceTimersByTimeAsync(1500);
+
+    expect(component.ineLado()).toBe('reverso');
+    expect(component.modoModalDoc()).toBe('opciones');
+    expect((component as any).ineAnversoFile).toBe(anverso);
+    expect(selector).not.toHaveBeenCalled();
+  });
+
+  it('muestra la transición del reverso antes de subir ambas caras', async () => {
+    const anverso = new File(['front'], 'front.jpg', { type: 'image/jpeg' });
+    const reverso = new File(['back'], 'back.jpg', { type: 'image/jpeg' });
+    const respuesta = new Subject<any>();
+    subirIne.mockReturnValue(respuesta);
+    rectificarImagen.mockResolvedValue(reverso);
+    component.modalDocClave.set('INE');
+    component.modalDocAbierto.set(true);
+    component.ineLado.set('reverso');
+    component.ineCorners.set([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+    (component as any).ineAnversoFile = anverso;
+    (component as any).ineSourceFile = reverso;
+
+    component.aplicarEdicionDoc();
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(component.ineTransition()).toBe('listo');
+    expect(subirIne).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(subirIne).toHaveBeenCalledWith(1, anverso, reverso);
+    expect(component.ineTransition()).toBe('listo');
+    expect(component.cerrandoModalDoc()).toBe(false);
+    respuesta.next({ clave: 'INE' });
+    expect(component.cerrandoModalDoc()).toBe(true);
+    expect(component.modalDocAbierto()).toBe(true);
+    await vi.advanceTimersByTimeAsync(320);
+    expect(component.modalDocAbierto()).toBe(false);
+  });
+
+  it('cancela la transición sin subir la INE', async () => {
+    const reverso = new File(['back'], 'back.jpg', { type: 'image/jpeg' });
+    rectificarImagen.mockResolvedValue(reverso);
+    component.modalDocClave.set('INE');
+    component.ineLado.set('reverso');
+    component.ineCorners.set([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+    (component as any).ineSourceFile = reverso;
+
+    component.aplicarEdicionDoc();
+    await Promise.resolve();
+    component.cancelarCargaIne();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(component.ineTransition()).toBeNull();
+    expect(subirIne).not.toHaveBeenCalled();
+  });
+
+  it('muestra el error de recorte sin confirmar la imagen', async () => {
+    rectificarImagen.mockRejectedValue(new Error('Error al recortar'));
+    component.modalDocClave.set('INE');
+    component.ineCorners.set([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+    (component as any).ineSourceFile = new File(['front'], 'front.jpg', { type: 'image/jpeg' });
+
+    component.aplicarEdicionDoc();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(component.modoModalDoc()).toBe('editar');
+    expect(component.ineTransition()).toBeNull();
+    expect(component.errorDoc()).toBe('Error al recortar');
+  });
+
+  it('ignora el resultado del recorte cuando se cancela antes de terminar', async () => {
+    let terminarRecorte!: (file: File) => void;
+    rectificarImagen.mockReturnValue(new Promise<File>(resolve => { terminarRecorte = resolve; }));
+    const imagen = new File(['front'], 'front.jpg', { type: 'image/jpeg' });
+    component.modalDocClave.set('INE');
+    component.ineCorners.set([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+    (component as any).ineSourceFile = imagen;
+
+    component.aplicarEdicionDoc();
+    component.cancelarCargaIne();
+    terminarRecorte(imagen);
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(component.ineTransition()).toBeNull();
+    expect(component.ineLado()).toBe('frente');
+    expect(subirIne).not.toHaveBeenCalled();
+  });
+
+  it('cancela la captura de INE y vuelve al paso 1', () => {
+    component.paso.set(3);
+    component.modalDocAbierto.set(true);
+    component.modalDocClave.set('INE');
+    (component as any).ineAnversoFile = new File(['front'], 'ine-anverso.jpg', { type: 'image/jpeg' });
+
+    component.cancelarCargaIne();
+
+    expect(component.paso()).toBe(1);
+    expect(component.modalDocAbierto()).toBe(false);
+    expect((component as any).ineAnversoFile).toBeNull();
+    expect((component as any).ineReversoFile).toBeNull();
+  });
+
+  it('permite examinar otro reverso sin perder el anverso', () => {
+    const anverso = new File(['front'], 'ine-anverso.jpg', { type: 'image/jpeg' });
+    (component as any).ineAnversoFile = anverso;
+    (component as any).ineReversoFile = new File(['back'], 'ine-reverso.jpg', { type: 'image/jpeg' });
+    component.ineLado.set('reverso');
+
+    component.volverAExaminarIne();
+
+    expect((component as any).ineAnversoFile).toBe(anverso);
+    expect((component as any).ineReversoFile).toBeNull();
+    expect(component.ineLado()).toBe('reverso');
+  });
+
+  it('sube anverso y reverso juntos y habilita continuar', async () => {
+    const anverso = new File(['front'], 'ine-anverso.jpg', { type: 'image/jpeg' });
+    const reverso = new File(['back'], 'ine-reverso.jpg', { type: 'image/jpeg' });
+    (component as any).ineAnversoFile = anverso;
+    (component as any).ineReversoFile = reverso;
+    component.modalDocAbierto.set(true);
+
+    await (component as any).subirIneCompleta();
+
+    expect(subirIne).toHaveBeenCalledWith(1, anverso, reverso);
+    expect(component.docs()[0].subido).toBe(true);
+    expect(component.puedeContinuarDocumentos()).toBe(true);
+    expect(component.cerrandoModalDoc()).toBe(true);
+    await vi.advanceTimersByTimeAsync(320);
+    expect(component.modalDocAbierto()).toBe(false);
   });
 
   it('exige los cinco datos en paso 3 sin exigir documentos humanos', () => {
@@ -118,52 +345,35 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.fechaFinEstimada()).toBe('2029-02-28');
   });
 
-  it('mantiene el spinner durante la extracción y solo guarda el INE tras confirmación', () => {
-    const result = new Subject<IneScanResponse>();
-    escanearIne.mockReturnValue(result);
-    const front = new File(['processed-front'], 'ine-front.jpg', { type: 'image/jpeg' });
-    component.modalDocClave.set('INE');
-    (component as any).docArchivoSeleccionado = front;
+  it('mantiene la carga pendiente hasta que se guarden ambas caras', () => {
+    const result = new Subject<any>();
+    subirIne.mockReturnValue(result);
+    (component as any).ineAnversoFile = new File(['front'], 'front.jpg', { type: 'image/jpeg' });
+    (component as any).ineReversoFile = new File(['back'], 'back.jpg', { type: 'image/jpeg' });
 
-    component.confirmarSubidaDoc();
+    void (component as any).subirIneCompleta();
 
-    expect(component.ineStage()).toBe('processing');
-    expect(subirDocumento).not.toHaveBeenCalled();
-
-    result.next({
-      status: 'INCOMPLETE_DATA', classificationConfidence: 82,
-      fullName: 'JUAN EJEMPLO', address: null, birthDate: '1956-12-31', curp: null,
-      fieldConfidence: { fullName: 92, address: 0, birthDate: 91, curp: 0 },
-      fieldsToReview: ['address', 'curp'], warnings: ['Revisar campos'], scanToken: 'test-scan-token'
-    });
-
-    expect(component.ineStage()).toBe('review');
-    expect(component.ineData()).toEqual({
-      fullName: 'JUAN EJEMPLO', address: '', birthDate: '1956-12-31', curp: ''
-    });
-    expect(subirDocumento).not.toHaveBeenCalled();
-    expect(actualizarPersona).not.toHaveBeenCalled();
-
-    component.guardarIne();
-
-    expect(subirDocumento).toHaveBeenCalledWith(1, 'INE', front, 'test-scan-token');
-    expect(component.ineStage()).toBe('saved');
+    expect(component.subiendoDoc()).toBe(true);
+    expect(component.puedeContinuarDocumentos()).toBe(false);
+    result.next({ clave: 'INE' });
+    expect(component.subiendoDoc()).toBe(false);
+    expect(component.puedeContinuarDocumentos()).toBe(true);
     expect(actualizarPersona).not.toHaveBeenCalled();
   });
 
-  it('rechaza documentos inválidos y no los guarda', () => {
-    escanearIne.mockReturnValue(of({
-      status: 'INVALID_DOCUMENT', classificationConfidence: 0,
-      fullName: null, address: null, birthDate: null, curp: null,
-      fieldConfidence: {}, fieldsToReview: [], warnings: [], scanToken: null
-    } satisfies IneScanResponse));
-    component.modalDocClave.set('INE');
-    (component as any).docArchivoSeleccionado = new File(['not-an-ine'], 'front.jpg', { type: 'image/jpeg' });
+  it('permite reintentar si falla la carga de las dos caras', () => {
+    const result = new Subject<any>();
+    subirIne.mockReturnValue(result);
+    (component as any).ineAnversoFile = new File(['front'], 'front.jpg', { type: 'image/jpeg' });
+    (component as any).ineReversoFile = new File(['back'], 'back.jpg', { type: 'image/jpeg' });
+    component.modalDocAbierto.set(true);
 
-    component.confirmarSubidaDoc();
+    void (component as any).subirIneCompleta();
+    result.error(new Error('Error de red'));
 
-    expect(component.ineStage()).toBe('rejected');
-    expect(component.ineMessage()).toContain('no corresponde a una credencial INE');
-    expect(subirDocumento).not.toHaveBeenCalled();
+    expect(component.subiendoDoc()).toBe(false);
+    expect(component.puedeContinuarDocumentos()).toBe(false);
+    expect(component.modalDocAbierto()).toBe(true);
+    expect(component.errorDoc()).toContain('No se pudieron guardar');
   });
 });
