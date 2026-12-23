@@ -143,7 +143,7 @@
           <div>Ha alcanzado el límite de <strong>{{ maxBeneficiarios() }} beneficiario(s)</strong> permitidos por su plan. No puede agregar más.</div>
         </div>
       } @else {
-        <div class="alerta-limite mb-3">
+        <div class="alerta-limite mb-3" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <i class="bi bi-info-circle-fill"></i>
           <div>
             Su plan permite hasta <strong>{{ maxBeneficiarios() }} beneficiarios</strong>.

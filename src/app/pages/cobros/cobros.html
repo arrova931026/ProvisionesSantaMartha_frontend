@@ -741,7 +741,7 @@
             <input type="file" [attr.accept]="isMobile ? 'image/*' : 'image/*,application/pdf'" style="display:none;" (change)="seleccionarArchivoComp($event)">
           </label>
           @if (errorComp()) {
-            <p class="comp-error"><i class="bi bi-exclamation-circle me-1"></i>{{ errorComp() }}</p>
+            <p class="comp-error" animate.enter="aviso-entrada" animate.leave="aviso-salida"><i class="bi bi-exclamation-circle me-1"></i>{{ errorComp() }}</p>
           }
         }
 

@@ -25,10 +25,28 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-@keyframes aviso-entrada { from { opacity: 0; } to { opacity: 1; } }
-@keyframes aviso-salida { from { opacity: 1; } to { opacity: 0; } }
-.aviso-entrada { animation: aviso-entrada 900ms ease-out both; }
-.aviso-salida { animation: aviso-salida 900ms ease-in both; pointer-events: none; }
+@keyframes aviso-entrada {
+  from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+  to { opacity: 1; max-height: 100vh; }
+}
+@keyframes aviso-salida {
+  from { opacity: 1; max-height: 100vh; }
+  to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+}
+@supports (interpolate-size: allow-keywords) {
+  @keyframes aviso-entrada {
+    from { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+    to { opacity: 1; max-height: max-content; }
+  }
+  @keyframes aviso-salida {
+    from { opacity: 1; max-height: max-content; }
+    to { opacity: 0; max-height: 0; padding-block: 0; margin-block: 0; border-block-width: 0; }
+  }
+}
+app-error-alert { display: block; }
+.aviso-entrada, .aviso-salida { overflow: clip; interpolate-size: allow-keywords; }
+.aviso-entrada { animation: aviso-entrada 450ms ease-out both; }
+.aviso-salida { animation: aviso-salida 450ms ease-in both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .aviso-entrada, .aviso-salida { animation-duration: 1ms; } }
 html { scroll-behavior: smooth; height: 100%; }
 body {
