@@ -93,8 +93,12 @@
           [class.is-invalid]="isInvalid('username')"
           id="username"
           formControlName="username"
-          (input)="normalizeUsername($event)"
           placeholder="Ej. 00123456"
+          inputmode="text"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="next"
           autocomplete="username"
         />
         @if (isInvalid('username')) {
@@ -115,6 +119,8 @@
             id="password"
             formControlName="password"
             placeholder="••••••••"
+            inputmode="text"
+            enterkeyhint="go"
             autocomplete="current-password"
           />
           <button type="button" class="btn-toggle-pass" (click)="togglePassword()" aria-label="Mostrar contraseña">

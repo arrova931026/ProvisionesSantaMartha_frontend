@@ -85,13 +85,6 @@ export class LoginComponent implements OnInit, AfterViewInit {
     this.showPassword.update(v => !v);
   }
 
-  normalizeUsername(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const username = input.value.toLowerCase();
-    input.value = username;
-    this.form.controls.username.setValue(username);
-  }
-
   submit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
