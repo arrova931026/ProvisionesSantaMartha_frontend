@@ -325,8 +325,8 @@
 
         <div class="plan-mobile-position" aria-label="Tipos de plan">
           @for (tipo of tiposPlan; track tipo.clave) {
-            <button type="button" class="mobile-plan-tab" [class.activa]="tipoPlanActivo() === tipo.clave"
-                    [attr.aria-current]="tipoPlanActivo() === tipo.clave ? 'step' : null"
+            <button type="button" class="mobile-plan-tab" [class.activa]="tipoPlanMovilSeleccionado() === tipo.clave"
+                    [attr.aria-current]="tipoPlanMovilSeleccionado() === tipo.clave ? 'step' : null"
                     (click)="seleccionarTipoPlan(tipo.clave)">
               @if (esTipoMascotas(tipo.clave)) {
                 <span class="pet-paw-logo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
@@ -338,23 +338,25 @@
           }
         </div>
 
-        <section class="plan-category-panel" [class.category-humanos]="tipoPlanActivo() === 'HUMANOS'"
-                 [class.category-mascotas]="esTipoMascotas(tipoPlanActivo())">
+        @if (tipoPlanActivo(); as tipoActivo) {
+        <section class="plan-category-panel" [class.category-humanos]="tipoActivo === 'HUMANOS'"
+                 [class.category-mascotas]="esTipoMascotas(tipoActivo)"
+                 animate.enter="plan-content-enter" animate.leave="plan-content-leave">
           <div class="plan-category-heading">
-            <div class="plan-category-icon" [class.mascotas-logo]="esTipoMascotas(tipoPlanActivo())">
-              @if (esTipoMascotas(tipoPlanActivo())) {
+            <div class="plan-category-icon" [class.mascotas-logo]="esTipoMascotas(tipoActivo)">
+              @if (esTipoMascotas(tipoActivo)) {
                 <span class="pet-paw-logo pet-paw-logo-large" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
               } @else {
-                <i class="bi {{ tiposPlan.find(t => t.clave === tipoPlanActivo())?.icono }}" aria-hidden="true"></i>
+                <i class="bi {{ tiposPlan.find(t => t.clave === tipoActivo)?.icono }}" aria-hidden="true"></i>
               }
             </div>
             <div>
-              <span class="plan-eyebrow">{{ tiposPlan.find(t => t.clave === tipoPlanActivo())?.subtitulo }}</span>
-              <h3>{{ tiposPlan.find(t => t.clave === tipoPlanActivo())?.nombre }}</h3>
+              <span class="plan-eyebrow">{{ tiposPlan.find(t => t.clave === tipoActivo)?.subtitulo }}</span>
+              <h3>{{ tiposPlan.find(t => t.clave === tipoActivo)?.nombre }}</h3>
             </div>
           </div>
 
-          @if (tipoPlanActivo() === 'MUTUALISTA') {
+          @if (tipoActivo === 'MUTUALISTA') {
             <div class="frequency-block">
               <div class="frequency-title">
                 <span>Elige tu forma de aportación</span>
@@ -380,7 +382,7 @@
             </div>
           }
 
-          @if (tipoPlanActivo() === 'MUTUALISTA') {
+          @if (tipoActivo === 'MUTUALISTA') {
             <section id="mutualista-coverage" class="mutualista-coverage" aria-labelledby="mutualista-coverage-title">
               <div class="coverage-heading">
                 <span class="coverage-mark" aria-hidden="true">SH</span>
@@ -421,7 +423,7 @@
 
           @if (planesVisibles().length === 0) {
             <p class="empty-plans">
-              @if (tipoPlanActivo() === 'MUTUALISTA') {
+              @if (tipoActivo === 'MUTUALISTA') {
                 No hay un plan Mutualista activo en el catálogo. Ejecute la carga de catálogo antes de crear contratos.
               } @else {
                 Por el momento no hay planes publicados en esta sección.
@@ -443,7 +445,7 @@
                     <span class="plan-card-eyebrow">Previsión funeraria</span>
                   </span>
                 } @else {
-                  <span class="plan-card-eyebrow">{{ esTipoMascotas(tipoPlanActivo()) ? 'Cremación para mascotas' : (tipoPlanActivo() === 'MUTUALISTA' ? 'Protección mutualista' : 'Previsión funeraria') }}</span>
+                  <span class="plan-card-eyebrow">{{ esTipoMascotas(tipoActivo) ? 'Cremación para mascotas' : (tipoActivo === 'MUTUALISTA' ? 'Protección mutualista' : 'Previsión funeraria') }}</span>
                 }
                 <span class="plan-nombre">{{ plan.nombre.replace('Mascotas - ', '') }}</span>
                 @if (plan.descripcion) {
@@ -455,10 +457,10 @@
                   <span class="plan-desc">{{ condicionesMascotas }}</span>
                 }
                 <span class="plan-precio">
-                  <span class="plan-precio-label">{{ tipoPlanActivo() === 'MUTUALISTA' ? 'Aportación anual' : 'Inversión total' }}</span>
+                  <span class="plan-precio-label">{{ tipoActivo === 'MUTUALISTA' ? 'Aportación anual' : 'Inversión total' }}</span>
                   <strong class="plan-precio-valor">{{ formatMoney(precioPlan(plan)) }}</strong>
                 </span>
-                @if (tipoPlanActivo() === 'MUTUALISTA') {
+                @if (tipoActivo === 'MUTUALISTA') {
                   <span class="plan-detalle"><i class="bi bi-arrow-repeat"></i>{{ formatMoney(montoCuota(plan)) }} / {{ frecuenciaTexto() }}</span>
                 } @else {
                   @if (plan.tipoPlan === 'HUMANOS') {
@@ -505,6 +507,12 @@
             }
           </div>
         </section>
+        } @else {
+          <div class="tipo-plan-prompt" role="status" animate.enter="plan-prompt-enter" animate.leave="plan-prompt-leave">
+            <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+            <span>Seleccione un tipo de plan</span>
+          </div>
+        }
 
         @if (esMutualistaMascotas()) {
           <form [formGroup]="mascotaForm">
@@ -1192,6 +1200,47 @@
 .plan-tab i { font-size: 1.05rem; }
 .plan-tab:hover, .plan-tab.activa { color: #155d78; border-bottom-color: #1c8297; }
 .plan-mobile-position, .plan-mobile-caption { display: none; }
+.tipo-plan-prompt {
+  display: flex;
+  min-height: 168px;
+  margin: 0 0 22px;
+  padding: 28px 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 1px solid #c9dcdd;
+  border-left: 4px solid #258091;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #f1f8f8 0%, #fbfcfa 58%, #edf5f2 100%);
+  color: #294b50;
+  font-size: 1.02rem;
+  font-weight: 700;
+  text-align: center;
+}
+.tipo-plan-prompt i {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: #dceeed;
+  color: #176f79;
+  font-size: 1.2rem;
+}
+.plan-prompt-enter, .plan-content-enter { animation: plan-choice-enter 520ms cubic-bezier(.2,.75,.25,1) both; }
+.plan-prompt-leave, .plan-content-leave { animation: plan-choice-leave 460ms cubic-bezier(.4,0,.2,1) both; pointer-events: none; }
+@keyframes plan-choice-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.99); filter: blur(8px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes plan-choice-leave {
+  from { opacity: 1; transform: translateY(0); filter: blur(0); }
+  to { opacity: 0; transform: translateY(-8px) scale(.99); filter: blur(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-prompt-enter, .plan-prompt-leave, .plan-content-enter, .plan-content-leave { animation: none; }
+}
 .plan-category-panel { min-width: 0; }
 .plan-category-heading { display: flex; align-items: center; gap: 12px; margin: 2px 0 20px; }
 .plan-category-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #e8f3f2; color: #197586; font-size: 1.2rem; }

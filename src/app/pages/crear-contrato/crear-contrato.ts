@@ -163,7 +163,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   // ── Paso 2: planes ──
   readonly planes = signal<Plan[]>([]);
   readonly planSeleccionado = signal<Plan | null>(null);
-  readonly tipoPlanActivo = signal<PlanTipo>('HUMANOS');
+  readonly tipoPlanActivo = signal<PlanTipo | null>(null);
+  readonly tipoPlanMovilSeleccionado = signal<PlanTipo | null>(null);
   readonly frecuenciaPago = signal<FrecuenciaPago | null>(null);
   readonly tiposPlan: { clave: PlanTipo; nombre: string; nombreMovil: string; subtitulo: string; icono: string }[] = [
     { clave: 'MUTUALISTA', nombre: 'Mutualista', nombreMovil: 'Mutualista', subtitulo: 'Aportación solidaria', icono: 'bi-heart-pulse' },
@@ -171,7 +172,10 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     { clave: 'MUTUALISTA_MASCOTAS', nombre: 'Mutualista de Mascotas', nombreMovil: 'Mutualista mascotas', subtitulo: 'Protección anual para tu mascota', icono: 'bi-heart' },
     { clave: 'MASCOTAS', nombre: 'Previsión de Mascotas', nombreMovil: 'Previsión Mascotas', subtitulo: 'Cuidado para tu compañero', icono: 'bi-paw' }
   ];
-  readonly planesVisibles = computed(() => this.planes().filter(plan => plan.tipoPlan === this.tipoPlanActivo()));
+  readonly planesVisibles = computed(() => {
+    const tipoActivo = this.tipoPlanActivo();
+    return tipoActivo ? this.planes().filter(plan => plan.tipoPlan === tipoActivo) : [];
+  });
 
   // ── Paso 3: beneficiarios ──
   readonly parentescos = signal<Parentesco[]>([]);
@@ -1226,6 +1230,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   }
 
   seleccionarFrecuenciaPago(frecuencia: FrecuenciaPago) {
+    if (this.tipoPlanActivo() !== 'MUTUALISTA') this.seleccionarTipoPlan('MUTUALISTA');
     this.frecuenciaPago.set(frecuencia);
     const planMutualista = this.planes().find(plan => plan.tipoPlan?.trim().toUpperCase() === 'MUTUALISTA');
     if (!planMutualista) {
@@ -1249,6 +1254,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
   seleccionarTipoPlan(tipo: PlanTipo) {
     const cambioTipo = this.tipoPlanActivo() !== tipo;
     this.tipoPlanActivo.set(tipo);
+    this.tipoPlanMovilSeleccionado.set(tipo);
     if (this.planSeleccionado()?.tipoPlan !== tipo) {
       this.planSeleccionado.set(null);
       this.benefArray.clear();
@@ -1368,7 +1374,22 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       this._detenerCamaraVideo();
     }
     this.paso.set(destino);
+    if (destino === 3) this.desplazarAlInicio();
     if (destino === 2) this.mostrarVideoConsentimiento();
+  }
+
+  private irAlPasoPlanes() {
+    this.tipoPlanActivo.set(null);
+    this.tipoPlanMovilSeleccionado.set(null);
+    this.planSeleccionado.set(null);
+    this.frecuenciaPago.set(null);
+    this.paso.set(3);
+    this.desplazarAlInicio();
+  }
+
+  private desplazarAlInicio() {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }
 
   private mostrarVideoConsentimiento() {
@@ -1455,7 +1476,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       return;
     }
     this._detenerCamaraVideo();
-    this.paso.set(3);
+    this.irAlPasoPlanes();
   }
 
   omitirVideoConsentimiento() {
@@ -1483,7 +1504,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
     this.videoSubido.set(false);
     this.videoEstado.set('listo');
     this.segundosRestantes.set(30);
-    this.paso.set(3);
+    this.irAlPasoPlanes();
   }
 
   irPaso4() {
@@ -1648,7 +1669,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.esMutualistaMascotas() && !this.validarMascota()) {
-      this.paso.set(3);
+      this.irAlPasoPlanes();
       return;
     }
     if (!this.esTipoMascotas(planElegido.tipoPlan)) {

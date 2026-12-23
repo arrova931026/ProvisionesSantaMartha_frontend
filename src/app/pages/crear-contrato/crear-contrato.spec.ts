@@ -59,7 +59,38 @@ describe('Contrato mutualista de mascotas', () => {
     for (const tipo of component.tiposPlan) {
       component.seleccionarTipoPlan(tipo.clave);
       expect(component.tipoPlanActivo()).toBe(tipo.clave);
+      expect(component.tipoPlanMovilSeleccionado()).toBe(tipo.clave);
     }
+  });
+
+  it('no muestra una categoría móvil seleccionada por defecto', () => {
+    const componentNuevo = TestBed.runInInjectionContext(() => new CrearContratoComponent());
+
+    expect(componentNuevo.tipoPlanMovilSeleccionado()).toBeNull();
+    expect(componentNuevo.tipoPlanActivo()).toBeNull();
+    expect(componentNuevo.planesVisibles()).toEqual([]);
+  });
+
+  it('restablece el scroll vertical al inicio al entrar y volver al paso de planes', () => {
+    component.loading.set(false);
+    component.videoSubido.set(true);
+    document.documentElement.scrollTop = 240;
+    document.body.scrollTop = 240;
+
+    component.irPaso3();
+
+    expect(component.paso()).toBe(3);
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.body.scrollTop).toBe(0);
+
+    component.paso.set(4);
+    document.documentElement.scrollTop = 180;
+    document.body.scrollTop = 180;
+    component.volverAPaso(3);
+
+    expect(component.paso()).toBe(3);
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.body.scrollTop).toBe(0);
   });
 
   it('desplaza la página hasta el plan elegido', () => {
