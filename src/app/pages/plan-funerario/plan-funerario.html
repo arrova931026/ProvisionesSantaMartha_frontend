@@ -156,7 +156,7 @@
 <div class="page-header">
   <div class="header-icon"><i class="bi bi-file-earmark-text"></i></div>
   <h1>Mi Plan Funerario</h1>
-  <p>Consulte los detalles, cobertura y servicios de su plan de previsión</p>
+  <p>Consulte los detalles, vigencia y servicios de su plan de previsión</p>
 </div>
 
 <section class="plan-section">
@@ -216,29 +216,17 @@
               </span>
             </div>
             <div class="contrato-dato">
-              <div class="dato-label">Número de contrato</div>
-              <div class="dato-valor">{{ contrato()!.numeroContrato }}</div>
+              <div class="dato-label">Plan Contratado</div>
+              <div class="dato-valor">{{ contrato()!.planNombre || '—' }}</div>
             </div>
             <div class="contrato-dato">
               <div class="dato-label">Titular</div>
               <div class="dato-valor">{{ contrato()!.titularNombre || '—' }}</div>
             </div>
             <div class="contrato-dato">
-              <div class="dato-label">Plan contratado</div>
-              <div class="dato-valor">{{ contrato()!.planNombre || '—' }}</div>
-            </div>
-            <div class="contrato-dato">
               <div class="dato-label">Cuota {{ etiquetaFrecuenciaPago(contrato()!.frecuenciaPago) }}</div>
               <div class="dato-valor">{{ contrato()!.mensualidadPactada | currency:'MXN':'symbol-narrow':'1.2-2' }}</div>
             </div>
-            @if (cobrosPendientes().length > 0) {
-              <div class="contrato-dato">
-                <div class="dato-label">Próximo cobro</div>
-                <div class="dato-valor" style="color:var(--amarillo);">
-                  {{ cobrosPendientes()[0].fechaVencimiento | date:"dd 'de' MMMM 'de' yyyy":'':'es' }}
-                </div>
-              </div>
-            }
           </div>
           <div class="mt-3">
             <button class="btn-sh-primary w-100" (click)="descargarPdf()" [disabled]="descargandoPdf()">
@@ -316,105 +304,6 @@
         </div>
       </div>
 
-      <!-- ── COBERTURA + BENEFICIARIOS ── -->
-      <div class="row g-4 mb-4">
-
-        <!-- Cobertura -->
-        <div class="col-12 col-lg-6 d-flex flex-column">
-          <div class="seccion-titulo">
-            <h2><i class="bi bi-shield-check me-2" style="color:var(--azul-principal)"></i>Cobertura</h2>
-            <div class="linea-azul"></div>
-          </div>
-          <div class="info-card flex-grow-1">
-            <div class="card-section-title">
-              <i class="bi bi-file-text" style="color:var(--azul-principal)"></i> Descripción
-            </div>
-            <div class="cobertura-item">
-              <div class="cob-icon"><i class="bi bi-card-text"></i></div>
-              <div class="cob-info">
-                <div class="cob-nombre">Descripción del Plan</div>
-                <div class="cob-detalle">{{ contrato()!.notas || contrato()!.planNombre || '—' }}</div>
-              </div>
-            </div>
-            <div class="cobertura-item">
-              <div class="cob-icon"><i class="bi bi-calendar-month"></i></div>
-              <div class="cob-info">
-                <div class="cob-nombre">Mensualidad</div>
-                <div class="cob-detalle">Pago mensual pactado</div>
-              </div>
-              <div class="cob-monto">{{ contrato()!.mensualidadPactada | currency:'MXN':'symbol-narrow':'1.2-2' }}</div>
-            </div>
-            <div class="cobertura-total">
-              <span class="cobertura-total-label">Precio Total</span>
-              <span class="cobertura-total-monto">
-                {{ contrato()!.precioContratado ? (contrato()!.precioContratado! | currency:'MXN':'symbol-narrow':'1.2-2') : '—' }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        @if (esMascotas()) {
-          <div class="col-12 col-lg-6">
-            <app-mascota-contrato [contrato]="contrato()" />
-          </div>
-        } @else {
-        <!-- Beneficiarios -->
-        <div class="col-12 col-lg-6 d-flex flex-column">
-          <div class="seccion-titulo">
-            <h2><i class="bi bi-people me-2" style="color:var(--azul-principal)"></i>Beneficiarios</h2>
-            <div class="linea-azul"></div>
-          </div>
-          <div class="info-card flex-grow-1">
-            <div class="card-section-title">
-              <i class="bi bi-person-check" style="color:var(--azul-principal)"></i> Personas designadas
-            </div>
-            @if (beneficiarios().length === 0) {
-              <p style="font-size:0.85rem;color:var(--gris-medio);text-align:center;padding:20px 0;">
-                <i class="bi bi-person-x" style="font-size:1.6rem;display:block;margin-bottom:8px;color:var(--gris-borde);"></i>
-                Aún no tiene beneficiarios asignados.
-              </p>
-            } @else {
-              @for (b of beneficiarios(); track b.id) {
-                <div class="beneficiario-item">
-                  <div class="beneficiario-avatar">{{ inicialesDeNombre(b.nombreCompleto) }}</div>
-                  <div class="ben-info">
-                    <div class="ben-nombre">{{ b.nombreCompleto }}</div>
-                    <div class="ben-parentesco">
-                      @if (b.parentesco) { <i class="bi bi-diagram-3 me-1"></i>{{ b.parentesco }} }
-                    </div>
-                  </div>
-                  @if (b.porcentajeCobertura) {
-                    <span class="ben-porcentaje">{{ b.porcentajeCobertura }}%</span>
-                  }
-                  @if (b.esTitular) {
-                    <span class="ben-primario ms-1">Titular</span>
-                  }
-                </div>
-              }
-            }
-            @if (beneficiariosDisponibles() !== null) {
-              @if (beneficiariosDisponibles()! > 0) {
-                <div style="margin-top:12px;padding:8px 12px;background:var(--azul-suave);border-radius:8px;font-size:0.8rem;color:var(--azul-medio);display:flex;align-items:center;gap:8px;">
-                  <i class="bi bi-person-plus"></i>
-                  Puede agregar {{ beneficiariosDisponibles() }} beneficiario{{ beneficiariosDisponibles()! !== 1 ? 's' : '' }} más según su plan.
-                </div>
-              } @else {
-                <div style="margin-top:12px;padding:8px 12px;background:var(--verde-suave);border-radius:8px;font-size:0.8rem;color:var(--verde);display:flex;align-items:center;gap:8px;">
-                  <i class="bi bi-check-circle"></i>
-                  Todos los beneficiarios están asignados ({{ beneficiarios().length }}/{{ contrato()!.planNumeroBeneficiarios }}).
-                </div>
-              }
-            }
-            <div style="margin-top:16px;">
-              <a routerLink="/portal/beneficiarios" class="btn-sh-outline w-100 justify-content-center">
-                <i class="bi bi-pencil"></i> Actualizar beneficiarios
-              </a>
-            </div>
-          </div>
-        </div>
-        }
-      </div>
-
       <!-- ── SERVICIOS INCLUIDOS ── -->
       @if (mostrarServicios() && !esMascotas()) {
         <div class="seccion-titulo">
@@ -485,75 +374,6 @@
           </div>
         </div>
       }
-
-      <!-- ── PAGOS PENDIENTES ── -->
-      <div class="mb-4">
-        <div class="seccion-titulo">
-          <h2><i class="bi bi-credit-card me-2" style="color:var(--amarillo)"></i>Pagos Pendientes</h2>
-          <div class="linea-azul" style="background:var(--amarillo)"></div>
-        </div>
-
-        @if (cantidadPendientes() > 0) {
-          <div class="pago-alerta-card mb-3">
-            <div class="pa-icon"><i class="bi bi-exclamation-lg"></i></div>
-            <div class="pa-body">
-              <div class="pa-titulo">
-                Tiene {{ cantidadPendientes() }} pago{{ cantidadPendientes() > 1 ? 's' : '' }} pendiente{{ cantidadPendientes() > 1 ? 's' : '' }}
-              </div>
-              <div class="pa-detalle">
-                La mensualidad más próxima vence el
-                <strong>{{ cobrosPendientes()[0].fechaVencimiento | date:'dd/MM/yyyy' }}</strong>
-                por <strong>{{ cobrosPendientes()[0].monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>.
-                Realice su pago a tiempo para mantener su plan activo.
-              </div>
-              <a routerLink="/portal/cobros" class="btn-amarillo">
-                <i class="bi bi-credit-card"></i> Ir a Cobros y Pagos
-              </a>
-            </div>
-          </div>
-        } @else if (cobros().length > 0) {
-          <div class="pago-ok-card mb-3">
-            <div class="po-icon"><i class="bi bi-check-lg"></i></div>
-            <div>
-              <div class="po-titulo">¡Pagos al corriente!</div>
-              <div class="po-detalle">No tiene pagos pendientes en este momento.</div>
-            </div>
-          </div>
-        }
-
-        @if (cobrosRecientes().length > 0) {
-          <div class="info-card">
-            <div class="card-section-title">
-              <i class="bi bi-calendar-check" style="color:var(--azul-principal)"></i> Últimos pagos
-            </div>
-            <div class="mensualidades-mini">
-              @for (cobro of cobrosRecientes(); track cobro.id) {
-                <div class="mes-item">
-                  <div class="mes-info">
-                    <div class="mes-nombre">Pago #{{ cobro.numeroMensualidad }}</div>
-                    <div class="mes-fecha">
-                      @if (cobro.estadoCobro === 'PAGADO') {
-                        Pagado: {{ cobro.fechaPago | date:"dd 'de' MMMM 'de' yyyy":'':'es' }}
-                      } @else {
-                        Vence: {{ cobro.fechaVencimiento | date:"dd 'de' MMMM 'de' yyyy":'':'es' }}
-                      }
-                    </div>
-                  </div>
-                  <div class="mes-monto">{{ cobro.monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</div>
-                  <span [class]="cobroBadgeClass(cobro)">
-                    <i [class]="'bi ' + cobrosIcono(estadoVisualCobro(cobro)) + ' me-1'"></i>{{ estadoVisualCobro(cobro) }}
-                  </span>
-                </div>
-              }
-            </div>
-            <div class="mt-3">
-              <a routerLink="/portal/cobros" fragment="seccion-historial" class="btn-sh-outline">
-                <i class="bi bi-list-ul"></i> Ver historial completo
-              </a>
-            </div>
-          </div>
-        }
-      </div>
 
     }
 

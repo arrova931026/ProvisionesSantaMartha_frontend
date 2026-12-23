@@ -23,6 +23,30 @@
   .contrato-dato .dato-label { font-size:.75rem;color:var(--gris-medio);margin-bottom:2px; }
   .contrato-dato .dato-valor { font-size:.9rem;font-weight:600;color:var(--gris-texto); }
 
+  /* ── Precio total ── */
+  .precio-total-panel { display:flex;align-items:center;gap:16px;padding:18px 22px;margin-bottom:24px;border:1px solid #dbe8e3;border-left:3px solid #6b9b83;border-radius:10px;background:linear-gradient(110deg,#f6faf7,#fbfcfa); }
+  .precio-total-icon { width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:10px;background:#e7f0eb;color:#527d68;font-size:1.1rem; }
+  .precio-total-copy { min-width:0; }
+  .precio-total-label { color:#62766b;font-size:.76rem;font-weight:650; }
+  .precio-total-note { margin-top:2px;color:var(--gris-medio);font-size:.74rem; }
+  .precio-total-valor { margin-left:auto;color:#315e48;font-size:1.4rem;font-weight:750;white-space:nowrap; }
+  @media (max-width:480px) {
+    .precio-total-panel { display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:14px; }
+    .precio-total-icon { width:36px;height:36px;flex-basis:36px; }
+    .precio-total-valor { grid-column:2;margin-left:0;font-size:1.25rem; }
+  }
+
+  /* ── Historial de pagos ── */
+  .historial-table-wrap { overflow-x:auto;border-radius:10px;border:1px solid var(--gris-borde);background:var(--blanco); }
+  .historial-table { width:100%;border-collapse:collapse;font-size:.84rem;min-width:520px; }
+  .historial-table thead tr { background:var(--azul-suave); }
+  .historial-table th { padding:10px 14px;text-align:left;font-size:.72rem;font-weight:700;color:var(--azul-principal);white-space:nowrap;border-bottom:1px solid var(--gris-borde); }
+  .historial-table td { padding:10px 14px;border-bottom:1px solid var(--gris-borde);color:var(--gris-texto);vertical-align:middle; }
+  .historial-table tbody tr:last-child td { border-bottom:none; }
+  .historial-table .col-monto { font-weight:700;white-space:nowrap;text-align:right; }
+  .historial-table th.col-monto { text-align:right; }
+  .historial-empty { padding:24px 16px;text-align:center;color:var(--gris-medio);font-size:.84rem; }
+
   /* ── Mensualidades ── */
   .mensualidades-card { background:var(--blanco);border:1px solid var(--gris-borde);border-radius:12px;padding:20px;box-shadow:0 4px 24px rgba(0,0,0,.06);min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--azul-principal) var(--gris-borde); }
   .mes-item { display:flex;align-items:center;padding:11px 0;border-bottom:1px solid var(--gris-borde);gap:10px;flex-wrap:nowrap; }
@@ -36,19 +60,6 @@
   .mes-pendiente  { background:var(--amarillo-suave);color:var(--amarillo); }
   .mes-vencido    { background:var(--rojo-suave);color:var(--rojo); }
   .mes-programada { background:#dde8f7;color:#2a6099; }
-
-  /* ── Historial tabla ── */
-  .historial-table-wrap { overflow-x:auto;border-radius:12px;border:1px solid var(--gris-borde);box-shadow:0 4px 24px rgba(0,0,0,.06);background:var(--blanco); }
-  .historial-table { width:100%;border-collapse:collapse;font-size:.84rem;min-width:520px; }
-  .historial-table thead tr { background:var(--azul-suave); }
-  .historial-table th { padding:10px 14px;text-align:left;font-size:.72rem;font-weight:700;color:var(--azul-principal);white-space:nowrap;border-bottom:2px solid var(--gris-borde); }
-  .historial-table td { padding:10px 14px;border-bottom:1px solid var(--gris-borde);color:var(--gris-texto);vertical-align:middle; }
-  .historial-table tbody tr:last-child td { border-bottom:none; }
-  .historial-table tbody tr:hover td { background:var(--gris-fondo); }
-  .historial-table .col-folio { font-weight:700;color:var(--azul-principal);font-family:'Inter',sans-serif;white-space:nowrap; }
-  .historial-table .col-monto { font-weight:700;white-space:nowrap;text-align:right; }
-  .historial-table .col-metodo { white-space:nowrap;color:var(--gris-medio);font-size:.8rem; }
-  .historial-table th.col-monto { text-align:right; }
 
   /* ── Métodos de pago ── */
   .pago-section-card { background:var(--blanco);border:1px solid var(--gris-borde);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.06);overflow:hidden; }
@@ -317,93 +328,107 @@
         </div>
       </div>
 
-      <!-- ── ESTADO DEL CONTRATO + MENSUALIDADES ── -->
-      <div class="row g-4 mb-4">
-
-        <!-- Estado del contrato -->
-        <div class="col-12 col-lg-5 d-flex flex-column">
-          <div class="seccion-titulo">
-            <h2><i class="bi bi-file-earmark-check me-2" style="color:var(--azul-principal);"></i>Estado del Contrato</h2>
-            <div class="linea-azul"></div>
-            @if (contratos().length > 1) {
-              <div style="margin-top:10px;">
-                <label style="font-size:0.74rem;font-weight:600;color:var(--gris-medio);display:block;margin-bottom:4px;">
-                  <i class="bi bi-files me-1"></i>Tiene {{ contratos().length }} contratos — seleccione uno:
-                </label>
-                <select [ngModel]="contratoActivo()?.id" (ngModelChange)="seleccionarContrato(+$event)"
-                        style="width:100%;border:1px solid var(--gris-borde);border-radius:8px;padding:8px 12px;font-size:0.86rem;background:var(--blanco);">
-                  @for (c of contratos(); track c.id) {
-                    <option [value]="c.id">{{ c.numeroContrato }} — {{ c.planNombre }} ({{ c.estadoNombre ?? c.estadoClave }})</option>
-                  }
-                </select>
-              </div>
+      @if (contratos().length > 1) {
+        <div class="mb-3">
+          <label style="font-size:0.74rem;font-weight:600;color:var(--gris-medio);display:block;margin-bottom:4px;">
+            <i class="bi bi-files me-1"></i>Tiene {{ contratos().length }} contratos — seleccione uno:
+          </label>
+          <select [ngModel]="contratoActivo()?.id" (ngModelChange)="seleccionarContrato(+$event)"
+                  style="width:100%;border:1px solid var(--gris-borde);border-radius:8px;padding:8px 12px;font-size:0.86rem;background:var(--blanco);">
+            @for (c of contratos(); track c.id) {
+              <option [value]="c.id">{{ c.numeroContrato }} — {{ c.planNombre }} ({{ c.estadoNombre ?? c.estadoClave }})</option>
             }
-          </div>
-          <div class="contrato-card">
-            <div class="mb-3">
-              <span [class]="contratoEstadoBadge(contratoActivo()?.estadoClave)">
-                <i class="bi bi-circle-fill" style="font-size:.45rem;"></i>
-                {{ contratoActivo()?.estadoNombre ?? contratoActivo()?.estadoClave }}
-              </span>
-            </div>
-            <div class="contrato-dato">
-              <div class="dato-label">Número de contrato</div>
-              <div class="dato-valor">{{ contratoActivo()?.numeroContrato }}</div>
-            </div>
-            <div class="contrato-dato">
-              <div class="dato-label">Titular</div>
-              <div class="dato-valor">{{ contratoActivo()?.titularNombre }}</div>
-            </div>
-            <div class="contrato-dato">
-              <div class="dato-label">Plan contratado</div>
-              <div class="dato-valor">{{ contratoActivo()?.planNombre }}</div>
-            </div>
-            @if (esMascotas()) {
-              <app-mascota-contrato [contrato]="contratoActivo()" />
-            }
-
-            @if (proximoPago) {
-              <div class="contrato-dato">
-                <div class="dato-label">Próximo cobro</div>
-                <div class="dato-valor" style="color:var(--amarillo);">
-                  {{ proximoPago.fechaVencimiento | date:'dd/MM/yyyy' }}
-                </div>
-              </div>
-            }
-          </div>
+          </select>
         </div>
-
-        <!-- Mensualidades -->
-        <div class="col-12 col-lg-7 d-flex flex-column">
-          <div class="seccion-titulo">
-            <h2><i class="bi bi-calendar-check me-2" style="color:var(--azul-principal);"></i>Pagos programados</h2>
-            <div class="linea-azul"></div>
-          </div>
-          <div class="mensualidades-card flex-grow-1 scroll-expandido" id="mensualidades-scrollable">
-            @for (cobro of mensualidadesVisibles; track cobro.id) {
-              <div class="mes-item" [id]="'mes-cobro-' + cobro.id">
-                <div class="mes-info">
-                  <div class="mes-nombre">Pago #{{ cobro.numeroMensualidad }}</div>
-                  <div class="mes-fecha">
-                    @if (cobro.estadoCobro === 'PAGADO') {
-                      Pagado: {{ cobro.fechaPago ? (cobro.fechaPago | date:"dd 'de' MMMM 'de' yyyy":'':'es') : '&mdash;' }}
-                    } @else {
-                      Vence: {{ cobro.fechaVencimiento | date:"dd 'de' MMMM 'de' yyyy":'':'es' }}
-                    }
-                  </div>
-                </div>
-                <div class="mes-monto">{{ cobro.monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</div>
-                <span [class]="estadoBadgeClass(estadoVisual(cobro))">
-                  <i [class]="'bi ' + estadoIcon(estadoVisual(cobro)) + ' me-1'"></i>{{ estadoVisual(cobro) }}
-                </span>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
+      }
 
       @if (!soloLectura()) {
-      <!-- ── REALIZAR PAGO ── -->
+        <div class="mb-4">
+          <ng-container [ngTemplateOutlet]="realizarPago"></ng-container>
+        </div>
+      }
+
+      <section class="precio-total-panel" aria-label="Precio total del contrato">
+        <span class="precio-total-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+        <div class="precio-total-copy">
+          <div class="precio-total-label">Inversión total de su plan</div>
+          <div class="precio-total-note">El importe pactado para este contrato</div>
+        </div>
+        <strong class="precio-total-valor">{{ contratoActivo()?.precioContratado | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+      </section>
+
+      <section class="mb-4" aria-labelledby="historial-pagos-titulo">
+        <div class="seccion-titulo">
+          <h2 id="historial-pagos-titulo"><i class="bi bi-clock-history me-2" style="color:var(--azul-principal);"></i>Historial de pagos</h2>
+          <div class="linea-azul"></div>
+        </div>
+        @if (historialPagos.length > 0) {
+          <div class="historial-table-wrap">
+            <table class="historial-table">
+              <thead>
+                <tr>
+                  <th>Pago</th>
+                  <th>Fecha</th>
+                  <th class="col-monto">Monto</th>
+                  <th>Método</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cobro of historialPagos; track cobro.id) {
+                  <tr>
+                    <td>#{{ cobro.numeroMensualidad }}</td>
+                    <td>{{ (cobro.fechaPago ?? cobro.fechaVencimiento) | date:'dd/MM/yyyy' }}</td>
+                    <td class="col-monto">{{ cobro.monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+                    <td>{{ cobro.metodoPago ?? '—' }}</td>
+                    <td><span [class]="estadoBadgeClass(estadoVisual(cobro))">{{ estadoVisual(cobro) }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="historial-table-wrap historial-empty">
+            <i class="bi bi-receipt me-1" aria-hidden="true"></i>Aún no hay pagos registrados para este contrato.
+          </div>
+        }
+        <div class="mt-3">
+          <button class="btn-sh-outline" type="button" (click)="descargarReportePDF()">
+            <i class="bi bi-file-earmark-pdf" style="color:#e74c3c;" aria-hidden="true"></i> Descargar reporte en PDF
+          </button>
+        </div>
+      </section>
+
+      <!-- Pagos programados -->
+      <section class="mb-4" aria-labelledby="pagos-programados-titulo">
+        <div class="seccion-titulo">
+          <h2 id="pagos-programados-titulo"><i class="bi bi-calendar-check me-2" style="color:var(--azul-principal);"></i>Pagos programados</h2>
+          <div class="linea-azul"></div>
+        </div>
+        <div class="mensualidades-card scroll-expandido" id="mensualidades-scrollable">
+          @for (cobro of mensualidadesVisibles; track cobro.id) {
+            <div class="mes-item" [id]="'mes-cobro-' + cobro.id">
+              <div class="mes-info">
+                <div class="mes-nombre">Pago #{{ cobro.numeroMensualidad }}</div>
+                <div class="mes-fecha">
+                  @if (cobro.estadoCobro === 'PAGADO') {
+                    Pagado: {{ cobro.fechaPago ? (cobro.fechaPago | date:"dd 'de' MMMM 'de' yyyy":'':'es') : '&mdash;' }}
+                  } @else {
+                    Vence: {{ cobro.fechaVencimiento | date:"dd 'de' MMMM 'de' yyyy":'':'es' }}
+                  }
+                </div>
+              </div>
+              <div class="mes-monto">{{ cobro.monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</div>
+              <span [class]="estadoBadgeClass(estadoVisual(cobro))">
+                <i [class]="'bi ' + estadoIcon(estadoVisual(cobro)) + ' me-1'"></i>{{ estadoVisual(cobro) }}
+              </span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <ng-template #realizarPago>
+      @if (!soloLectura()) {
       <div class="mb-4">
         <div class="seccion-titulo">
           <h2><i class="bi bi-wallet2 me-2" style="color:var(--verde);"></i>Realizar Pago</h2>
@@ -621,69 +646,7 @@
         }<!-- /@else tiene proximoPago -->
       </div><!-- /.mb-4 Realizar Pago -->
       }
-
-      <!-- ── HISTORIAL DE COBROS ── -->
-      <div class="mb-4" id="seccion-historial">
-        <div class="seccion-titulo">
-          <h2><i class="bi bi-list-ul me-2" style="color:var(--azul-principal);"></i>Historial de Cobros</h2>
-          <div class="linea-azul"></div>
-        </div>
-        <div class="d-flex flex-column gap-2">
-          <div class="historial-table-wrap" id="historial-scrollable" [class.scroll-expandido]="mostrarHistorialCompleto()">
-            <table class="historial-table">
-              <thead>
-                <tr>
-                  <th>Folio</th>
-                  <th>Fecha</th>
-                  <th>Concepto</th>
-                  <th class="col-monto">Monto</th>
-                  <th>Método</th>
-                  <th>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (cobro of historialVisible; track cobro.id) {
-                  <tr>
-                    <td class="col-folio">#{{ cobro.numeroMensualidad }}</td>
-                    <td>
-                      @if (cobro.estadoCobro === 'PAGADO') {
-                        {{ cobro.fechaPago ? (cobro.fechaPago | date:'dd/MM/yyyy') : '&mdash;' }}
-                      } @else {
-                        {{ cobro.fechaVencimiento | date:'dd/MM/yyyy' }}
-                      }
-                    </td>
-                    <td>Pago #{{ cobro.numeroMensualidad }}</td>
-                    <td class="col-monto">{{ cobro.monto | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
-                    <td class="col-metodo">{{ cobro.metodoPago ?? '—' }}</td>
-                    <td>
-                      <span [class]="estadoBadgeClass(estadoVisual(cobro))">
-                        <i [class]="'bi ' + estadoIcon(estadoVisual(cobro)) + ' me-1'"></i>{{ estadoVisual(cobro) }}
-                      </span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          @if (cobros().length > historialVisible.length || mostrarHistorialCompleto()) {
-            <div class="pt-1">
-              <button class="btn-sh-outline w-100 justify-content-center"
-                      (click)="toggleHistorial()">
-                @if (mostrarHistorialCompleto()) {
-                  <i class="bi bi-chevron-up me-1"></i> Ver menos
-                } @else {
-                  <i class="bi bi-list-ul me-1"></i> Ver más ({{ cobros().length - historialVisible.length }} cobros ocultos)
-                }
-              </button>
-            </div>
-          }
-          <div class="pt-1">
-            <button class="btn-sh-outline w-100 justify-content-center" (click)="descargarReportePDF()">
-              <i class="bi bi-file-earmark-pdf me-1" style="color:#e74c3c;"></i> Descargar reporte en PDF
-            </button>
-          </div>
-        </div>
-      </div>
+      </ng-template>
 
     }
   </div>

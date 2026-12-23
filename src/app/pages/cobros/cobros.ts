@@ -7,20 +7,18 @@ import { CobroService } from '../../core/services/cobro.service';
 import { ContratoService } from '../../core/services/contrato.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CobroProgramado } from '../../core/models/cobro.model';
-import { ContratoResponse, etiquetaFrecuenciaPago, esContratoMutualistaMascotas } from '../../core/models/contrato.model';
-import { MascotaContratoComponent } from '../../shared/mascota-contrato/mascota-contrato';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ContratoResponse, esContratoMutualistaMascotas } from '../../core/models/contrato.model';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ErrorAlertComponent } from '../../shared/error-alert/error-alert';
 import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
 
 @Component({
   selector: 'app-cobros',
-  imports: [CurrencyPipe, DatePipe, FormsModule, MascotaContratoComponent, ErrorAlertComponent],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, FormsModule, ErrorAlertComponent],
   templateUrl: './cobros.html'
 })
 export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked {
-  readonly etiquetaFrecuenciaPago = etiquetaFrecuenciaPago;
   readonly esMascotas = computed(() => esContratoMutualistaMascotas(this.contratoActivo()));
   private readonly cobroService = inject(CobroService);
   private readonly contratoService = inject(ContratoService);
@@ -42,7 +40,6 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
   readonly loading = signal(true);
   readonly errorMsg = signal('');
   readonly mostrarTodasMensualidades = signal(false);
-  readonly mostrarHistorialCompleto = signal(false);
   readonly tabActiva = signal<'mp' | 'transferencia' | 'oxxo'>('mp');
   readonly toastVisible = signal(false);
   readonly loadingMP = signal(false);
@@ -136,20 +133,10 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
     return [...this.cobros()].sort((a, b) => a.numeroMensualidad - b.numeroMensualidad);
   }
 
-  /** Historial: no-pagados + últimos PAGADOS. "Ver más" muestra todos */
-  get historialVisible(): CobroProgramado[] {
-    if (this.mostrarHistorialCompleto()) {
-      return this.cobros();
-    }
-    const LIMIT = 6;
-    const pending = this.cobros()
-      .filter(c => c.estadoCobro !== 'PAGADO' && c.estadoCobro !== 'CANCELADO')
-      .sort((a, b) => a.numeroMensualidad - b.numeroMensualidad);
-    const paid = this.cobros()
-      .filter(c => c.estadoCobro === 'PAGADO')
-      .sort((a, b) => b.numeroMensualidad - a.numeroMensualidad)
-      .slice(0, Math.max(1, LIMIT - pending.length));
-    return [...pending, ...paid].slice(0, LIMIT);
+  get historialPagos(): CobroProgramado[] {
+    return this.cobros()
+      .filter(cobro => cobro.estadoCobro === 'PAGADO')
+      .sort((a, b) => b.numeroMensualidad - a.numeroMensualidad);
   }
 
   ngOnInit() {
@@ -299,12 +286,6 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
     if (expanding) this._blinkScroll('mensualidades-scrollable');
   }
 
-  toggleHistorial() {
-    const expanding = !this.mostrarHistorialCompleto();
-    this.mostrarHistorialCompleto.set(expanding);
-    if (expanding) this._blinkScroll('historial-scrollable');
-  }
-
   private _blinkScroll(id: string) {
     setTimeout(() => {
       const el = document.getElementById(id);
@@ -314,89 +295,73 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
     }, 200);
   }
 
-  descargarReportePDF() {
-    const contrato = this.contratoActivo();
-    if (!contrato) return;
-    const cobros = this.cobros();
-    const hoy = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' });
-
-    const fmtFecha = (iso: string | null | undefined): string => {
-      if (!iso) return '—';
-      const d = new Date(iso + (iso.includes('T') ? '' : 'T00:00:00'));
-      return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' });
-    };
-    const filas = [...cobros]
-      .sort((a, b) => a.numeroMensualidad - b.numeroMensualidad)
-      .map(c => {
-        const estadoVis = this.estadoVisual(c);
-        const fecha = fmtFecha(c.estadoCobro === 'PAGADO' ? (c.fechaPago ?? c.fechaVencimiento) : c.fechaVencimiento);
-        const colorMap: Record<string, string> = {
-          'PAGADO': '#27ae60', 'VENCIDO': '#e74c3c', 'PENDIENTE': '#f39c12', 'PROGRAMADA': '#2a6099'
-        };
-        const color = colorMap[estadoVis] ?? '#888';
-        return `<tr>
-          <td style="text-align:center">#${c.numeroMensualidad}</td>
-          <td>${fecha}</td>
-          <td>Cuota #${c.numeroMensualidad}</td>
-          <td style="text-align:right">$${Number(c.monto).toFixed(2)} MXN</td>
-          <td style="text-align:center">${c.metodoPago ?? '\u2014'}</td>
-          <td style="text-align:center;color:${color};font-weight:700">${estadoVis}</td>
-        </tr>`;
-      }).join('');
-    const pagados = cobros.filter(c => c.estadoCobro === 'PAGADO').length;
-    const pendientes = cobros.filter(c => c.estadoCobro !== 'PAGADO').length;
-    const totalPagado = cobros.filter(c => c.estadoCobro === 'PAGADO').reduce((s, c) => s + Number(c.monto), 0);
-    const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
-<title>Reporte Cobros — ${contrato.numeroContrato}</title>
-<style>
-  body{font-family:Arial,sans-serif;margin:32px;color:#333;font-size:13px}
-  h1{color:#3A8FC4;font-size:18px;margin:0}
-  h2{color:#555;font-size:13px;margin:4px 0 0}
-  .header{border-bottom:2px solid #3A8FC4;padding-bottom:14px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end}
-  .info{display:flex;gap:28px;margin-bottom:18px;flex-wrap:wrap}
-  .info div{font-size:12px}.info label{color:#888;display:block}
-  .info strong{color:#333}
-  .summary{display:flex;gap:20px;margin-bottom:20px}
-  .summary div{background:#f5f7fa;border-radius:8px;padding:10px 18px;flex:1;text-align:center}
-  .summary .val{font-size:18px;font-weight:700;color:#3A8FC4}
-  .summary .lbl{font-size:11px;color:#888}
-  table{width:100%;border-collapse:collapse}
-  th{background:#3A8FC4;color:white;padding:8px 10px;text-align:left;font-size:12px}
-  td{padding:8px 10px;border-bottom:1px solid #eee;font-size:12px}
-  tr:nth-child(even) td{background:#f9f9f9}
-  .footer{margin-top:28px;font-size:11px;color:#aaa;text-align:center;border-top:1px solid #eee;padding-top:12px}
-  @media print{body{margin:16px}}
-</style></head><body>
-<div class="header">
-  <div><h1>Sociedad Humanista Santa Martha S.A. de C.V.</h1>
-    <h2>Reporte de Cobros — ${contrato.numeroContrato}</h2></div>
-  <div style="font-size:12px;color:#888">Generado: ${hoy}</div>
-</div>
-<div class="info">
-  <div><label>Titular</label><strong>${contrato.titularNombre ?? ''}</strong></div>
-  <div><label>Plan contratado</label><strong>${contrato.planNombre ?? ''}</strong></div>
-  <div><label>Cuota por ${etiquetaFrecuenciaPago(contrato.frecuenciaPago)}</label><strong>$${Number(contrato.mensualidadPactada ?? 0).toFixed(2)} MXN</strong></div>
-</div>
-<div class="summary">
-  <div><div class="val">${cobros.length}</div><div class="lbl">Total cobros</div></div>
-  <div><div class="val" style="color:#27ae60">${pagados}</div><div class="lbl">Pagados</div></div>
-  <div><div class="val" style="color:#f39c12">${pendientes}</div><div class="lbl">Pendientes</div></div>
-  <div><div class="val">$${totalPagado.toFixed(2)}</div><div class="lbl">Total pagado MXN</div></div>
-</div>
-<table><thead><tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th style="text-align:right">Monto</th><th style="text-align:center">Método</th><th style="text-align:center">Estado</th></tr></thead>
-<tbody>${filas}</tbody></table>
-<div class="footer">Sociedad Humanista Santa Martha S.A. de C.V. — ${hoy}</div>
-<script>setTimeout(()=>window.print(),400)</script>
-</body></html>`;
-    const win = window.open('', '_blank', 'width=800,height=700');
-    if (win) { win.document.write(html); win.document.close(); }
-  }
-
   copiar(texto: string) {
     navigator.clipboard.writeText(texto).then(() => {
       this.toastVisible.set(true);
       setTimeout(() => this.toastVisible.set(false), 2000);
     });
+  }
+
+  descargarReportePDF() {
+    const contrato = this.contratoActivo();
+    if (!contrato) return;
+
+    const escapeHtml = (value: unknown): string => String(value ?? '—').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]!);
+    const formatDate = (value: string | null | undefined): string => {
+      if (!value) return '—';
+      const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
+      return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('es-MX');
+    };
+    const cobros = [...this.cobros()].sort((a, b) => a.numeroMensualidad - b.numeroMensualidad);
+    const rows = cobros.map(cobro => {
+      const pagado = cobro.estadoCobro === 'PAGADO';
+      const fecha = pagado ? (cobro.fechaPago ?? cobro.fechaVencimiento) : cobro.fechaVencimiento;
+      return `<tr>
+        <td>#${cobro.numeroMensualidad}</td>
+        <td>${escapeHtml(formatDate(fecha))}</td>
+        <td class="amount">${escapeHtml(Number(cobro.monto).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }))}</td>
+        <td>${escapeHtml(cobro.metodoPago)}</td>
+        <td>${escapeHtml(this.estadoVisual(cobro))}</td>
+      </tr>`;
+    }).join('');
+    const pagadoTotal = cobros
+      .filter(cobro => cobro.estadoCobro === 'PAGADO')
+      .reduce((total, cobro) => total + Number(cobro.monto), 0);
+    const reporte = window.open('', '_blank', 'width=900,height=700');
+    if (!reporte) {
+      this.errorMsg.set('Permita las ventanas emergentes para descargar el reporte.');
+      return;
+    }
+
+    reporte.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
+      <title>Reporte de pagos ${escapeHtml(contrato.numeroContrato)}</title>
+      <style>
+        body{font:14px Arial,sans-serif;color:#263a32;margin:36px}
+        h1{font-size:20px;margin:0 0 6px;color:#315e48}
+        .meta{color:#65736b;font-size:12px;margin-bottom:22px}
+        .summary{display:flex;gap:28px;padding:14px 0;border-top:1px solid #dce6df;border-bottom:1px solid #dce6df;margin-bottom:22px}
+        .summary span{display:block;color:#718078;font-size:11px;margin-bottom:4px}
+        .summary strong{font-size:14px}
+        table{border-collapse:collapse;width:100%}
+        th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e5ebe7}
+        th{background:#f1f6f2;color:#42644f;font-size:12px}
+        .amount{text-align:right;white-space:nowrap}
+        @media print{body{margin:16mm}}
+      </style></head><body>
+      <h1>Historial de pagos</h1>
+      <div class="meta">Contrato ${escapeHtml(contrato.numeroContrato)} · ${escapeHtml(contrato.titularNombre)} · ${escapeHtml(contrato.planNombre)}</div>
+      <div class="summary">
+        <div><span>Precio total del plan</span><strong>${escapeHtml(Number(contrato.precioContratado ?? 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }))}</strong></div>
+        <div><span>Pagos realizados</span><strong>${this.pagosRealizados}</strong></div>
+        <div><span>Total pagado</span><strong>${escapeHtml(pagadoTotal.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }))}</strong></div>
+      </div>
+      <table><thead><tr><th>Pago</th><th>Fecha</th><th class="amount">Monto</th><th>Método</th><th>Estado</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <script>window.addEventListener('load',()=>window.print())</script>
+      </body></html>`);
+    reporte.document.close();
   }
 
   /**
@@ -429,12 +394,6 @@ export class CobrosComponent implements OnInit, AfterViewInit, AfterViewChecked 
       'PROGRAMADA': 'bi-calendar2'
     };
     return map[estado] ?? 'bi-circle';
-  }
-
-  contratoEstadoBadge(estado?: string): string {
-    if (estado === 'ACTIVO' || estado === 'VIGENTE') return 'badge-estado badge-activo';
-    if (estado === 'PENDIENTE') return 'badge-estado badge-pendiente';
-    return 'badge-estado badge-vencido';
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
