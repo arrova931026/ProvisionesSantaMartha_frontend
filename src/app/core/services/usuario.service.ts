@@ -17,4 +17,12 @@ export class UsuarioService {
   darDeBaja(id: number) {
     return this.http.delete<void>(`${this.base}/${id}/baja`);
   }
+
+  eliminar(id: number) {
+    return this.http.delete<void>(`${this.base}/${id}`);
+  }
+
+  eliminarCliente(personaId: number) {
+    return this.http.delete<void>(`${environment.apiUrl}/panel/clientes/${personaId}`);
+  }
 }

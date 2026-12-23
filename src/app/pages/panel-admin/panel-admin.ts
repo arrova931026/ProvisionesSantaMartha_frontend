@@ -67,6 +67,10 @@ export class PanelAdminComponent implements OnInit {
   readonly filtroCliente = signal('');
   readonly pageSizeClientes = signal(10);
   readonly paginaClientes = signal(0);
+  readonly clienteEliminarUsuario = signal<ClienteResumen | null>(null);
+  readonly eliminandoUsuario = signal(false);
+  readonly errorEliminarUsuario = signal('');
+  readonly usuarioEliminadoMsg = signal('');
 
   // Filtrado y paginación en memoria: no hay peticiones al backend por cada tecla.
   readonly clientesFiltrados = computed(() => {
@@ -245,7 +249,7 @@ export class PanelAdminComponent implements OnInit {
     this.errorClientes.set('');
     this.panelService.clientes().subscribe({
       next: data => {
-        this.clientes.set(data);
+        this.clientes.set(data.filter(cliente => !this.esUsuarioDeSesion(cliente)));
         // Conserva la página actual si sigue siendo válida (p. ej. tras eliminar un contrato).
         this.paginaClientes.update(p => Math.min(p, this.totalPaginasClientes() - 1));
         this.loadingClientes.set(false);
@@ -274,6 +278,45 @@ export class PanelAdminComponent implements OnInit {
 
   irACrearContrato(cliente: ClienteResumen) {
     this.router.navigate(['/portal/crear-contrato'], { queryParams: { personaId: cliente.personaId } });
+  }
+
+  abrirModalEliminarUsuario(cliente: ClienteResumen) {
+    if (!this.puedeEliminarCliente(cliente)) return;
+    this.errorEliminarUsuario.set('');
+    this.usuarioEliminadoMsg.set('');
+    this.clienteEliminarUsuario.set(cliente);
+  }
+
+  puedeEliminarCliente(cliente: ClienteResumen): boolean {
+    return this.auth.isAdminOrAgente() && !this.esUsuarioDeSesion(cliente);
+  }
+
+  cerrarModalEliminarUsuario() {
+    if (this.eliminandoUsuario()) return;
+    this.clienteEliminarUsuario.set(null);
+    this.errorEliminarUsuario.set('');
+  }
+
+  confirmarEliminarUsuario() {
+    const cliente = this.clienteEliminarUsuario();
+    if (!cliente || !this.puedeEliminarCliente(cliente) || this.eliminandoUsuario()) return;
+    this.eliminandoUsuario.set(true);
+    this.errorEliminarUsuario.set('');
+    this.usuarioService.eliminarCliente(cliente.personaId).subscribe({
+      next: () => {
+        this.eliminandoUsuario.set(false);
+        this.cerrarModalEliminarUsuario();
+        this.usuarioEliminadoMsg.set(cliente.usuarioId != null
+          ? 'Cliente y registros asociados eliminados correctamente.'
+          : 'Cliente marcado como inactivo correctamente.');
+        this.clientes.update(clientes => clientes.filter(actual => actual.personaId !== cliente.personaId));
+        this.paginaClientes.update(pagina => Math.min(pagina, this.totalPaginasClientes() - 1));
+      },
+      error: err => {
+        this.eliminandoUsuario.set(false);
+        this.errorEliminarUsuario.set(err?.error?.message ?? err?.error?.error ?? 'No se pudo eliminar el usuario.');
+      }
+    });
   }
 
   irACobros(cliente: ClienteResumen) {
@@ -606,6 +649,10 @@ export class PanelAdminComponent implements OnInit {
 
   iniciales(nombre: string): string {
     return nombre.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
+  }
+
+  private esUsuarioDeSesion(cliente: ClienteResumen): boolean {
+    return cliente.personaId === this.auth.currentUser()?.personaId;
   }
 }
 

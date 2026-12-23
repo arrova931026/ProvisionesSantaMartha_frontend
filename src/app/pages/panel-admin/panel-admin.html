@@ -292,6 +292,12 @@
         </div>
       }
 
+      @if (usuarioEliminadoMsg()) {
+        <div class="alert alert-success py-2 px-3 mb-3" role="status" animate.enter="aviso-entrada" animate.leave="aviso-salida">
+          <i class="bi bi-check-circle me-2"></i>{{ usuarioEliminadoMsg() }}
+        </div>
+      }
+
       <!-- Barra de filtro + tamaño de página -->
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
         <div style="position:relative;flex:1;min-width:220px;max-width:380px;">
@@ -346,9 +352,16 @@
                         }
                       </td>
                       <td style="padding:12px;text-align:center;">
-                        <button class="btn-sh-primary" style="padding:6px 14px;font-size:0.78rem;" (click)="irACrearContrato(c)">
-                          <i class="bi bi-file-earmark-plus"></i>Crear Contrato
-                        </button>
+                        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+                          <button class="btn-sh-primary" style="padding:6px 14px;font-size:0.78rem;" (click)="irACrearContrato(c)">
+                            <i class="bi bi-file-earmark-plus"></i>Crear Contrato
+                          </button>
+                          @if (puedeEliminarCliente(c)) {
+                            <button type="button" class="btn-sh-primary" style="padding:6px 14px;font-size:0.78rem;background:var(--rojo-suave);color:var(--rojo);border:1px solid var(--rojo);" (click)="abrirModalEliminarUsuario(c)">
+                              <i class="bi bi-person-x"></i>Eliminar Cliente
+                            </button>
+                          }
+                        </div>
                       </td>
                     </tr>
                   } @empty {
@@ -861,6 +874,34 @@
 
   </div>
 </section>
+
+@if (clienteEliminarUsuario(); as cliente) {
+  <div class="modal-backdrop-panel" (click)="cerrarModalEliminarUsuario()"></div>
+  <div class="modal-eliminar" role="dialog" aria-modal="true" aria-labelledby="eliminar-usuario-titulo">
+    <div class="modal-eliminar-header">
+      <h3 id="eliminar-usuario-titulo">Confirmar eliminación de cliente</h3>
+      <button type="button" class="modal-cerrar-x" (click)="cerrarModalEliminarUsuario()" [disabled]="eliminandoUsuario()" aria-label="Cerrar">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    @if (errorEliminarUsuario()) {
+      <div class="panel-error" role="alert" animate.enter="aviso-entrada" animate.leave="aviso-salida">{{ errorEliminarUsuario() }}</div>
+    }
+    <p>¿Desea eliminar al cliente <strong>{{ cliente.nombre }}</strong>?</p>
+    @if (cliente.usuarioId != null) {
+      <p style="font-size:0.82rem;color:var(--gris-medio);">Se eliminarán su cuenta y sus registros asociados, incluidos los vínculos con contratos de terceros. Esta acción no se puede deshacer.</p>
+    } @else {
+      <p style="font-size:0.82rem;color:var(--gris-medio);">El cliente se marcará como inactivo y dejará de aparecer en la lista. Sus registros históricos se conservarán.</p>
+    }
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+      <button type="button" class="btn-sh-primary" style="background:var(--blanco);color:var(--gris-texto);border:1px solid var(--gris-borde);" (click)="cerrarModalEliminarUsuario()" [disabled]="eliminandoUsuario()">Cancelar</button>
+      <button type="button" class="btn-sh-primary" style="background:var(--rojo);" (click)="confirmarEliminarUsuario()" [disabled]="eliminandoUsuario()">
+        @if (eliminandoUsuario()) { <span class="spinner-border spinner-border-sm"></span> Eliminando... }
+        @else { <i class="bi bi-trash"></i> Eliminar cliente }
+      </button>
+    </div>
+  </div>
+}
 
 <!-- ═══════════ MODAL: ELIMINAR CONTRATOS ═══════════ -->
 @if (modalEliminarAbierto()) {

@@ -55,6 +55,7 @@ app-error-alert { display: block; }
 .aviso-entrada.mb-3, .aviso-salida.mb-3 { margin-bottom: calc(1rem * var(--aviso-espacio)) !important; }
 .aviso-entrada.mb-4, .aviso-salida.mb-4 { margin-bottom: calc(1.5rem * var(--aviso-espacio)) !important; }
 .aviso-entrada.mt-3, .aviso-salida.mt-3 { margin-top: calc(1rem * var(--aviso-espacio)) !important; }
+.aviso-entrada.panel-error, .aviso-salida.panel-error { margin-bottom: calc(16px * var(--aviso-espacio)) !important; }
 .aviso-entrada { animation: aviso-entrada 450ms ease-out both; }
 .aviso-salida { animation: aviso-salida 450ms ease-out both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .aviso-entrada, .aviso-salida { animation-duration: 1ms; } }

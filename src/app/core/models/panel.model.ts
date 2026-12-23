@@ -21,6 +21,7 @@ export interface PanelFinanzas {
 
 export interface ClienteResumen {
   personaId: number;
+  usuarioId: number | null;
   nombre: string;
   correo: string;
   contratosActivos: number;
