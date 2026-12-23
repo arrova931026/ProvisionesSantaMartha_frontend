@@ -739,16 +739,18 @@
                 </div>
                 <span style="font-size:0.74rem;font-weight:700;color:var(--verde);background:var(--verde-suave);padding:3px 10px;border-radius:50px;">Activo</span>
               </div>
-              <div class="seg-item">
-                <div class="seg-icon"><i class="bi bi-lock"></i></div>
-                <div class="seg-info">
-                  <div class="seg-nombre">Contraseña</div>
-                  <div class="seg-detalle">Cambie su contraseña periódicamente</div>
+              @if (auth.currentUser()?.metodoInicioSesion === 'local') {
+                <div class="seg-item">
+                  <div class="seg-icon"><i class="bi bi-lock"></i></div>
+                  <div class="seg-info">
+                    <div class="seg-nombre">Contraseña</div>
+                    <div class="seg-detalle">Cambie su contraseña periódicamente</div>
+                  </div>
+                  <a routerLink="/portal/cambiar-contrasena" class="df-editar">
+                    <i class="bi bi-key"></i> Cambiar
+                  </a>
                 </div>
-                <a routerLink="/portal/cambiar-contrasena" class="df-editar">
-                  <i class="bi bi-key"></i> Cambiar
-                </a>
-              </div>
+              }
             </div>
           </div>
 

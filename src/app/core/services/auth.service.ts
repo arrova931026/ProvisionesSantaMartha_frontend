@@ -62,7 +62,7 @@ export class AuthService {
         tap(res => {
           localStorage.setItem(this.TOKEN_KEY, res.accessToken);
           localStorage.setItem(this.REFRESH_KEY, res.refreshToken);
-          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre };
+          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre, metodoInicioSesion: 'local' };
           localStorage.setItem(this.USER_KEY, JSON.stringify(user));
           this._currentUser.set(user);
         })
@@ -76,7 +76,7 @@ export class AuthService {
         tap(res => {
           localStorage.setItem(this.TOKEN_KEY, res.accessToken);
           localStorage.setItem(this.REFRESH_KEY, res.refreshToken);
-          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre };
+          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre, metodoInicioSesion: 'google' };
           localStorage.setItem(this.USER_KEY, JSON.stringify(user));
           this._currentUser.set(user);
         })
@@ -144,7 +144,7 @@ export class AuthService {
           this.isRefreshing = false;
           localStorage.setItem(this.TOKEN_KEY, res.accessToken);
           localStorage.setItem(this.REFRESH_KEY, res.refreshToken);
-          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre };
+          const user: CurrentUser = { username: res.username, role: res.role, personaId: res.personaId, nombre: res.nombre, metodoInicioSesion: this._currentUser()?.metodoInicioSesion };
           localStorage.setItem(this.USER_KEY, JSON.stringify(user));
           this._currentUser.set(user);
           this.refreshSubject.next(res.accessToken);

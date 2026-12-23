@@ -23,4 +23,5 @@ export interface CurrentUser {
   role: string;
   personaId: number;
   nombre: string;
+  metodoInicioSesion?: 'local' | 'google';
 }
