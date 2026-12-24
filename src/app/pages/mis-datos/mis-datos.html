@@ -28,9 +28,9 @@
     .datos-layout { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:24px; margin:0; }
     .datos-columna { display:contents !important; }
     .datos-personales,.datos-contacto,.datos-seguridad,.datos-contrato,.datos-beneficiarios { min-width:0; align-self:start; }
-    .datos-personales { grid-area:1 / 1; }
-    .datos-contacto { grid-area:1 / 2; }
-    .datos-seguridad { grid-area:2 / 1; }
+    .datos-personales { grid-area:1 / 1 / 2 / 3; }
+    .datos-contacto { grid-area:2 / 1; }
+    .datos-seguridad { grid-area:2 / 2; }
     .datos-contrato { grid-area:2 / 2; }
     .datos-beneficiarios { grid-area:3 / 2; }
   }
@@ -717,6 +717,10 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- ── COLUMNA DERECHA ── -->
+        <div class="col-12 col-lg-5 d-flex flex-column gap-4 datos-columna">
           <!-- ③ SEGURIDAD -->
           <div class="datos-seguridad">
             <div class="seccion-titulo">
@@ -753,178 +757,6 @@
               }
             </div>
           </div>
-
-        </div>
-
-        <!-- ── COLUMNA DERECHA ── -->
-        <div class="col-12 col-lg-5 d-flex flex-column gap-4 datos-columna">
-
-          <!-- ④ RESUMEN CONTRATO -->
-          @if (contrato()) {
-          <div class="datos-contrato">
-            <div class="seccion-titulo">
-              <h2><i class="bi bi-file-earmark-text" style="color:var(--azul-principal)"></i> Mi Contrato</h2>
-              <div class="linea-azul"></div>
-              @if (contratos().length > 1) {
-                <div style="margin-top:10px;">
-                  <label style="font-size:0.74rem;font-weight:600;color:var(--gris-medio);display:block;margin-bottom:4px;">
-                    <i class="bi bi-files me-1"></i>Tiene {{ contratos().length }} contratos — seleccione uno:
-                  </label>
-                  <select class="form-control-sh"
-                          [ngModel]="contrato()?.id"
-                          (ngModelChange)="seleccionarContrato(+$event)"
-                          style="font-size:0.86rem;padding:8px 12px;">
-                    @for (c of contratos(); track c.id) {
-                      <option [value]="c.id">
-                        {{ c.numeroContrato }} — {{ c.planNombre }} ({{ c.estadoNombre ?? c.estadoClave }})
-                      </option>
-                    }
-                  </select>
-                </div>
-              }
-            </div>
-            <div class="info-card">
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-hash"></i> No. contrato</div>
-                @if (contrato()?.numeroContrato) {
-                  <div class="df-valor">{{ contrato()!.numeroContrato }}</div>
-                }
-              </div>
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-file-earmark-heart"></i> Plan</div>
-                @if (contrato()?.planNombre) {
-                  <div class="df-valor">{{ contrato()!.planNombre }}</div>
-                } @else {
-                  <div class="df-valor sin-dato">Todavía no hay un plan funerario activo</div>
-                }
-              </div>
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-calendar-check"></i> Fecha de alta</div>
-                @if (contrato()?.fechaInicio) {
-                  <div class="df-valor">{{ formatFecha(contrato()!.fechaInicio) }}</div>
-                } @else {
-                  <div class="df-valor sin-dato">Sin fecha de alta aún</div>
-                }
-              </div>
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-calendar-x"></i> Vigencia</div>
-                @if (contrato()?.fechaVencimiento) {
-                  <div class="df-valor">{{ formatFecha(contrato()!.fechaVencimiento) }}</div>
-                } @else {
-                  <div class="df-valor sin-dato">Sin vigencia aún</div>
-                }
-              </div>
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-currency-dollar"></i> Cuota {{ etiquetaFrecuenciaPago(contrato()?.frecuenciaPago) }}</div>
-                @if (contrato()?.mensualidadPactada) {
-                  <div class="df-valor">${{ contrato()!.mensualidadPactada | number:'1.2-2' }} MXN</div>
-                } @else {
-                  <div class="df-valor sin-dato">Sin monto asignado</div>
-                }
-              </div>
-              <div class="dato-fila">
-                <div class="df-label"><i class="bi bi-circle-fill" style="font-size:0.6rem;"></i> Estado</div>
-                @if (contrato()?.estadoNombre) {
-                  <div class="df-valor">{{ contrato()!.estadoNombre }}</div>
-                } @else {
-                  <div class="df-valor sin-dato">Sin estado</div>
-                }
-              </div>
-              @if (contrato()) {
-                <div class="mt-3 d-flex gap-2 flex-wrap">
-                  <a routerLink="/portal/plan-funerario" class="btn-sh-outline" style="font-size:0.8rem;padding:7px 14px;">
-                    <i class="bi bi-eye"></i> Ver plan completo
-                  </a>
-                  <a routerLink="/portal/cobros" class="btn-sh-outline" style="font-size:0.8rem;padding:7px 14px;">
-                    <i class="bi bi-credit-card"></i> Ver cobros
-                  </a>
-                </div>
-              }
-            </div>
-          </div>
-          }
-
-          <!-- ⑤ BENEFICIARIOS -->
-          @if (contrato()) {
-          @if (esMascotas()) {
-            <app-mascota-contrato class="datos-beneficiarios" [contrato]="contrato()" />
-          } @else {
-          <div class="datos-beneficiarios">
-            <div class="seccion-titulo d-flex align-items-center justify-content-between flex-wrap gap-2">
-              <div>
-                <h2><i class="bi bi-people" style="color:var(--azul-principal)"></i> Mis Beneficiarios</h2>
-                <div class="linea-azul"></div>
-              </div>
-              @if (contrato()) {
-                <a routerLink="/portal/beneficiarios" class="btn-sh-outline" style="font-size:0.78rem;padding:6px 14px;">
-                  <i class="bi bi-arrow-right"></i> Gestionar
-                </a>
-              }
-            </div>
-            <div class="info-card">
-              @if (beneficiarios().length > 0) {
-                @for (b of beneficiarios(); track b.id; let i = $index) {
-                  <div class="benef-mini">
-                    <div class="bm-avatar"
-                         [style.background]="avatarColor(i).bg"
-                         [style.color]="avatarColor(i).color">
-                      {{ inicialesBenef(b.nombreCompleto) }}
-                    </div>
-                    <div class="bm-info">
-                      <div class="bm-nombre">{{ b.nombreCompleto }}</div>
-                      <div class="bm-parent">
-                        @if (b.parentesco) { {{ b.parentesco }} · }
-                        @if (b.esTitular) {
-                          <span style="color:var(--azul-principal);font-weight:700;">Principal</span>
-                        } @else {
-                          Secundario
-                        }
-                      </div>
-                    </div>
-                    @if (b.porcentajeCobertura != null) {
-                      <div class="bm-pct">{{ b.porcentajeCobertura }}%</div>
-                    }
-                  </div>
-                }
-                <div class="mt-3 pt-2 d-flex justify-content-between align-items-center"
-                     style="border-top:1px solid var(--gris-borde);">
-                  <span style="font-size:0.76rem;color:var(--gris-medio);">
-                    {{ beneficiarios().length }}
-                    @if (contrato()?.planNumeroBeneficiarios) {
-                      / {{ contrato()!.planNumeroBeneficiarios }}
-                    }
-                    beneficiario{{ beneficiarios().length !== 1 ? 's' : '' }} registrado{{ beneficiarios().length !== 1 ? 's' : '' }}
-                  </span>
-                  @if (puedeAgregarBeneficiario()) {
-                    <a routerLink="/portal/beneficiarios" class="btn-sh-primary" style="font-size:0.78rem;padding:6px 14px;">
-                      <i class="bi bi-person-plus"></i> Agregar
-                    </a>
-                  } @else {
-                    <span style="font-size:0.74rem;color:var(--gris-medio);font-style:italic;">Límite alcanzado</span>
-                  }
-                </div>
-              } @else if (contrato()) {
-                <div class="text-center py-4">
-                  <i class="bi bi-people" style="font-size:1.8rem;color:var(--gris-medio);"></i>
-                  <p class="mt-2 mb-3" style="font-size:0.85rem;color:var(--gris-medio);font-style:italic;">
-                    Aún no existen beneficiarios asignados
-                  </p>
-                  @if (puedeAgregarBeneficiario()) {
-                    <a routerLink="/portal/beneficiarios" class="btn-sh-primary" style="font-size:0.82rem;">
-                      <i class="bi bi-person-plus"></i> Agregar beneficiario
-                    </a>
-                  }
-                </div>
-              } @else {
-                <p class="text-center py-3" style="font-size:0.84rem;color:var(--gris-medio);font-style:italic;">
-                  Los beneficiarios se mostrarán cuando tenga un contrato activo
-                </p>
-              }
-            </div>
-          </div>
-          }
-          }
-
         </div>
       </div>
 

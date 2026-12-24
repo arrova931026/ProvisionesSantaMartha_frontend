@@ -24,7 +24,7 @@ type OcrStep =
 
 @Component({
   selector: 'app-mis-datos',
-  imports: [ReactiveFormsModule, FormsModule, RouterLink, DecimalPipe, MascotaContratoComponent, ErrorAlertComponent],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, DecimalPipe, ErrorAlertComponent],
   templateUrl: './mis-datos.html'
 })
 export class MisDatosComponent implements OnInit, OnDestroy {
