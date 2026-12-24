@@ -23,11 +23,6 @@
               {
                 "glob": "**/*",
                 "input": "public"
-              },
-              {
-                "glob": "opencv.js",
-                "input": "node_modules/@techstark/opencv-js/dist",
-                "output": "vendor/opencv"
               }
             ],
             "styles": [
