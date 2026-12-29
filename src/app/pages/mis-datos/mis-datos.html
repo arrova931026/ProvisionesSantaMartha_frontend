@@ -20,7 +20,7 @@
     .contrato-hero { padding-top:36px; }
     .badge-activo-c { position:absolute; top:10px; left:12px; }
     .ch-numero.sin-contrato { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
-    .ch-numero.contratos-multiples { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+    .ch-numero.contratos-multiples { font-size:0.88rem; font-weight:700; color:rgba(255,255,255,0.86); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .df-valor.contrato-ausente { flex-basis:100%; width:100%; }
   }
   .datos-section { padding:24px 16px 56px; }
@@ -321,7 +321,7 @@
         @if (contratosActivos().length > 1) {
           <div class="ch-info">
             <div class="ch-label">Mis contratos</div>
-            <div class="ch-numero contratos-multiples">Actualmente se tiene {{ contratosActivos().length }} contratos activos</div>
+            <div class="ch-numero contratos-multiples">{{ contratosActivos().length }} contratos activos</div>
             <div class="contrato-acciones">
               <a routerLink="/portal/plan-funerario" class="btn-ver-contratos">
                 <i class="bi bi-files"></i> Ver contratos activos <i class="bi bi-arrow-right"></i>
