@@ -869,42 +869,17 @@
               <div class="ine-editor-stage">
                 <img [src]="docPreviewUrl()" [alt]="ineLado() === 'frente' ? 'Frente de la credencial' : 'Reverso de la credencial'" class="ine-editor-image">
                 @if (ineCorners().length === 4) {
-                  @if (isMobile) {
-                    @for (borde of bordesRecorteIne; track borde) {
-                      <button type="button" class="ine-crop-line"
-                              [class.horizontal]="borde === 'superior' || borde === 'inferior'"
-                              [class.vertical]="borde === 'izquierdo' || borde === 'derecho'"
-                              [style.left.%]="(borde === 'derecho' ? ineCorners()[1].x : ineCorners()[0].x) * 100"
-                              [style.top.%]="(borde === 'inferior' ? ineCorners()[2].y : ineCorners()[0].y) * 100"
-                              [style.width.%]="borde === 'superior' || borde === 'inferior' ? (ineCorners()[1].x - ineCorners()[0].x) * 100 : null"
-                              [style.height.%]="borde === 'izquierdo' || borde === 'derecho' ? (ineCorners()[2].y - ineCorners()[0].y) * 100 : null"
-                              role="slider" [attr.aria-orientation]="borde === 'superior' || borde === 'inferior' ? 'vertical' : 'horizontal'"
-                              [attr.aria-valuemin]="borde === 'inferior' ? (ineCorners()[0].y + .02) * 100 : borde === 'derecho' ? (ineCorners()[0].x + .02) * 100 : 0"
-                              [attr.aria-valuemax]="borde === 'superior' ? (ineCorners()[2].y - .02) * 100 : borde === 'izquierdo' ? (ineCorners()[1].x - .02) * 100 : 100"
-                              [attr.aria-valuenow]="(borde === 'superior' ? ineCorners()[0].y : borde === 'inferior' ? ineCorners()[2].y : borde === 'izquierdo' ? ineCorners()[0].x : ineCorners()[1].x) * 100"
-                              [attr.aria-label]="'Ajustar borde ' + borde"
-                              (pointerdown)="moverLineaIne(borde, $event)"
-                              (pointermove)="moverLineaIne(borde, $event)"
-                              (pointerup)="moverLineaIne(borde, $event)"
-                              (pointercancel)="moverLineaIne(borde, $event)"
-                              (keydown)="ajustarLineaIneConTeclado(borde, $event)"></button>
-                    }
-                    @for (corner of ineCorners(); track $index) {
-                      <span class="ine-crop-intersection" [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100" aria-hidden="true"></span>
-                    }
-                  } @else {
-                    <svg class="ine-editor-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                      <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
-                    </svg>
-                    @for (corner of ineCorners(); track $index) {
-                      <button type="button" class="ine-corner-handle"
-                              [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100"
-                              [attr.aria-label]="'Mover esquina ' + ($index + 1)"
-                              (pointerdown)="moverEsquinaIne($index, $event)"
-                              (pointermove)="moverEsquinaIne($index, $event)"
-                              (pointerup)="moverEsquinaIne($index, $event)"
-                              (pointercancel)="moverEsquinaIne($index, $event)"></button>
-                    }
+                  <svg class="ine-editor-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <polygon [attr.points]="inePolygonPoints()" [class.ready]="ineFrameAnalysis()?.ready"></polygon>
+                  </svg>
+                  @for (corner of ineCorners(); track $index) {
+                    <button type="button" class="ine-corner-handle"
+                            [style.left.%]="corner.x * 100" [style.top.%]="corner.y * 100"
+                            [attr.aria-label]="'Mover esquina ' + ($index + 1)"
+                            (pointerdown)="moverEsquinaIne($index, $event)"
+                            (pointermove)="moverEsquinaIne($index, $event)"
+                            (pointerup)="moverEsquinaIne($index, $event)"
+                            (pointercancel)="moverEsquinaIne($index, $event)"></button>
                   }
                 }
               </div>

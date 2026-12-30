@@ -187,6 +187,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
       return;
     }
     const pid = user.personaId;
+    this.cargarFoto();
     forkJoin({
       persona: this.personaService.obtener(pid),
       contratos: this.contratoService.listarPorPersona(pid).pipe(catchError(() => of([])))
@@ -207,7 +208,6 @@ export class MisDatosComponent implements OnInit, OnDestroy {
       next: (benefs) => {
         this.beneficiarios.set(benefs as Beneficiario[]);
         this.loading.set(false);
-        this.cargarFoto();
       },
       error: () => this.loading.set(false)
     });
@@ -233,7 +233,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
       next: ({ url }) => {
         if (url) {
           const full = /^https?:\/\//.test(url) ? url : this.apiBase + url;
-          this.fotoUrl.set(full + '?t=' + Date.now());
+          this.fotoUrl.set(full);
         }
       },
       error: () => {}
@@ -322,7 +322,7 @@ export class MisDatosComponent implements OnInit, OnDestroy {
     this.personaService.subirFoto(this.archivoSeleccionado).subscribe({
       next: ({ url }) => {
         const full = /^https?:\/\//.test(url) ? url : this.apiBase + url;
-        this.fotoUrl.set(full + '?t=' + Date.now());
+        this.fotoUrl.set(full);
         this.subiendoFoto.set(false);
         this.cerrarModalFoto();
         this.successMsg.set('Foto de perfil actualizada correctamente.');

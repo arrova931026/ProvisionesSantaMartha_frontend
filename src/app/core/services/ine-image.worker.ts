@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import type { IneFrameAnalysis, IneScannerPoint } from '../models/ine-scan.model';
+import { createPerspectiveMap } from './ine-perspective';
 
 interface ScanRequest {
   id: number;
@@ -26,7 +27,7 @@ async function handle(request: ScanRequest): Promise<void> {
       postMessage({ id: request.id, image }, [image]);
       return;
     }
-    const loaded = await loadImage(request.buffer, request.task === 'analyze');
+    const loaded = await loadImage(request.buffer, request.task === 'analyze' ? 1500 : 2400);
     try {
       if (request.task === 'analyze') {
         if (!loaded.imageData) throw new Error('No se pudo analizar la imagen.');
@@ -63,10 +64,10 @@ async function rotate(buffer: ArrayBuffer, degrees: number): Promise<ArrayBuffer
   return (await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.94 })).arrayBuffer());
 }
 
-async function loadImage(buffer: ArrayBuffer, downsample: boolean): Promise<LoadedImage> {
+async function loadImage(buffer: ArrayBuffer, maxImageDataDimension: number): Promise<LoadedImage> {
   const bitmap = await createImageBitmap(new Blob([buffer]));
-  if (!downsample) return { bitmap, imageData: null };
-  const scale = Math.min(1, 1500 / Math.max(bitmap.width, bitmap.height));
+  if (!maxImageDataDimension) return { bitmap, imageData: null };
+  const scale = Math.min(1, maxImageDataDimension / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)),
     Math.max(1, Math.round(bitmap.height * scale)));
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -135,19 +136,56 @@ function gray(data: Uint8ClampedArray, index: number): number {
 }
 
 async function crop(loaded: LoadedImage, corners: IneScannerPoint[]): Promise<ArrayBuffer> {
-  if (corners.length !== 4) throw new Error('Se requieren cuatro esquinas.');
-  const left = Math.max(0, Math.min(...corners.map(point => point.x)) * loaded.bitmap.width);
-  const right = Math.min(loaded.bitmap.width, Math.max(...corners.map(point => point.x)) * loaded.bitmap.width);
-  const top = Math.max(0, Math.min(...corners.map(point => point.y)) * loaded.bitmap.height);
-  const bottom = Math.min(loaded.bitmap.height, Math.max(...corners.map(point => point.y)) * loaded.bitmap.height);
-  const width = Math.max(1, Math.round(right - left));
-  const height = Math.max(1, Math.round(bottom - top));
-  const targetWidth = Math.min(2400, Math.max(width, 1280));
-  const targetHeight = Math.max(1, Math.round(height * targetWidth / width));
+  if (!loaded.imageData) throw new Error('No se pudo leer la imagen para recortarla.');
+  const mapToSource = createPerspectiveMap(corners);
+  const [topLeft, topRight, bottomRight, bottomLeft] = corners;
+  const width = Math.max(
+    Math.hypot((topRight.x - topLeft.x) * loaded.imageData.width, (topRight.y - topLeft.y) * loaded.imageData.height),
+    Math.hypot((bottomRight.x - bottomLeft.x) * loaded.imageData.width, (bottomRight.y - bottomLeft.y) * loaded.imageData.height)
+  );
+  const height = Math.max(
+    Math.hypot((bottomLeft.x - topLeft.x) * loaded.imageData.width, (bottomLeft.y - topLeft.y) * loaded.imageData.height),
+    Math.hypot((bottomRight.x - topRight.x) * loaded.imageData.width, (bottomRight.y - topRight.y) * loaded.imageData.height)
+  );
+  if (width < 2 || height < 2) throw new Error('El recorte es demasiado pequeño.');
+  const naturalWidth = Math.max(1, Math.round(width));
+  const naturalHeight = Math.max(1, Math.round(height));
+  const scale = Math.min(2400 / Math.max(naturalWidth, naturalHeight), Math.max(1, 1280 / naturalWidth));
+  const targetWidth = Math.max(1, Math.round(naturalWidth * scale));
+  const targetHeight = Math.max(1, Math.round(naturalHeight * scale));
+  const source = loaded.imageData;
+  const output = new Uint8ClampedArray(targetWidth * targetHeight * 4);
+
+  for (let y = 0; y < targetHeight; y++) {
+    const v = y / Math.max(1, targetHeight - 1);
+    for (let x = 0; x < targetWidth; x++) {
+      const u = x / Math.max(1, targetWidth - 1);
+      const point = mapToSource(u, v);
+      const sourceX = Math.max(0, Math.min(source.width - 1, point.x * (source.width - 1)));
+      const sourceY = Math.max(0, Math.min(source.height - 1, point.y * (source.height - 1)));
+      const left = Math.floor(sourceX);
+      const top = Math.floor(sourceY);
+      const right = Math.min(source.width - 1, left + 1);
+      const bottom = Math.min(source.height - 1, top + 1);
+      const xRatio = sourceX - left;
+      const yRatio = sourceY - top;
+      const outputIndex = (y * targetWidth + x) * 4;
+      const topLeftIndex = (top * source.width + left) * 4;
+      const topRightIndex = (top * source.width + right) * 4;
+      const bottomLeftIndex = (bottom * source.width + left) * 4;
+      const bottomRightIndex = (bottom * source.width + right) * 4;
+      for (let channel = 0; channel < 4; channel++) {
+        const topValue = source.data[topLeftIndex + channel] * (1 - xRatio) + source.data[topRightIndex + channel] * xRatio;
+        const bottomValue = source.data[bottomLeftIndex + channel] * (1 - xRatio) + source.data[bottomRightIndex + channel] * xRatio;
+        output[outputIndex + channel] = topValue * (1 - yRatio) + bottomValue * yRatio;
+      }
+    }
+  }
+
   const canvas = new OffscreenCanvas(targetWidth, targetHeight);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No hay contexto de canvas disponible.');
-  context.drawImage(loaded.bitmap, left, top, width, height, 0, 0, targetWidth, targetHeight);
+  context.putImageData(new ImageData(output, targetWidth, targetHeight), 0, 0);
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.94 });
   return blob.arrayBuffer();
 }
