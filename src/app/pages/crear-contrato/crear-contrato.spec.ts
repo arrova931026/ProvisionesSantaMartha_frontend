@@ -161,6 +161,31 @@ describe('Contrato mutualista de mascotas', () => {
     expect(component.benefArray.length).toBe(2);
   });
 
+  it('crea beneficiarios humanos sin pedir ni enviar contacto o cobertura capturada', () => {
+    component.seleccionarPlan({
+      id: 2, nombre: 'Plan humano', tipoPlan: 'HUMANOS', precioTotal: 1000,
+      mensualidad: 100, duracionMeses: 10, numeroBeneficiarios: 1, articulosIncluidos: []
+    });
+    component.persona.set({ id: 1, fechaNacimiento: '1990-01-01' } as PersonaResponse);
+    component.parentescos.set([{ id: 3, clave: 'PADRE', nombre: 'Padre' }]);
+    agregarBeneficiario.mockReturnValue(of({}));
+
+    component.agregarBeneficiarioForm();
+    component.benefArray.at(0).patchValue({
+      nombre: 'Ana', apPaterno: 'López', apMaterno: 'Pérez',
+      fechaNacimiento: '1992-02-03', parentescoId: 3
+    });
+    component.terminarContrato();
+
+    expect(component.benefArray.at(0).get('telefono')).toBeNull();
+    expect(component.benefArray.at(0).get('correo')).toBeNull();
+    expect(component.benefArray.at(0).get('porcentajeCobertura')).toBeNull();
+    expect(agregarBeneficiario).toHaveBeenCalledWith(8, {
+      nombre: 'Ana', apPaterno: 'López', apMaterno: 'Pérez',
+      fechaNacimiento: '1992-02-03', parentescoId: 3, porcentajeCobertura: 100
+    });
+  });
+
   it('bloquea continuar mientras la INE no esté cargada', () => {
     component.docs.set([{ clave: 'INE', etiqueta: 'Credencial INE / IFE', subido: false }]);
 

@@ -23,7 +23,7 @@
   /* ── ALERTS ── */
   .alerta-limite { background:var(--amarillo-suave); border:1px solid #f0c060; border-radius:10px; padding:12px 16px; font-size:0.82rem; color:var(--amarillo); display:flex; align-items:flex-start; gap:10px; }
   .alerta-limite i { flex-shrink:0; margin-top:2px; }
-  .alerta-completo { background:var(--rojo-suave); border:1px solid #f1948a; border-radius:10px; padding:12px 16px; font-size:0.82rem; color:var(--rojo); display:flex; align-items:flex-start; gap:10px; }
+  .alerta-completo { background:var(--amarillo-suave); border:1px solid #f0c060; border-radius:10px; padding:12px 16px; font-size:0.82rem; color:var(--amarillo); display:flex; align-items:flex-start; gap:10px; }
 
   /* ── COVERAGE HERO ── */
   .cobertura-hero { background:linear-gradient(135deg,var(--azul-medio) 0%,var(--azul-principal) 100%); border-radius:14px; padding:24px; color:var(--blanco); position:relative; overflow:hidden; }
@@ -301,38 +301,6 @@
             <div class="col-12 col-md-4">
               <label class="form-label-sh">Fecha de Nacimiento</label>
               <input type="date" formControlName="fechaNacimiento" class="form-ctrl"/>
-            </div>
-
-            <!-- Teléfono -->
-            <div class="col-12 col-md-4">
-              <label class="form-label-sh">Teléfono <span class="optional-tag">(opcional)</span></label>
-              <input type="tel" formControlName="telefono" placeholder="10 dígitos" maxlength="10"
-                     class="form-ctrl" [class.invalid]="isInvalid('telefono')"/>
-              @if (isInvalid('telefono')) {
-                <div class="field-error"><i class="bi bi-exclamation-circle"></i> Debe tener exactamente 10 dígitos.</div>
-              }
-            </div>
-
-            <!-- Correo -->
-            <div class="col-12 col-md-6">
-              <label class="form-label-sh">Correo Electrónico <span class="optional-tag">(opcional)</span></label>
-              <input type="email" formControlName="correo" placeholder="correo@ejemplo.com"
-                     class="form-ctrl" [class.invalid]="isInvalid('correo')"/>
-              @if (isInvalid('correo')) {
-                <div class="field-error"><i class="bi bi-exclamation-circle"></i> Ingrese un correo electrónico válido.</div>
-              }
-            </div>
-
-            <!-- % Cobertura -->
-            <div class="col-12 col-md-6">
-              <label class="form-label-sh">% de Cobertura <span style="color:var(--rojo);">*</span></label>
-              <input type="number" formControlName="porcentajeCobertura" min="1" max="100"
-                     class="form-ctrl" [class.invalid]="isInvalid('porcentajeCobertura')"/>
-              @if (isInvalid('porcentajeCobertura')) {
-                <div class="field-error"><i class="bi bi-exclamation-circle"></i> Ingrese un porcentaje entre 1 y 100.</div>
-              } @else {
-                <div class="field-hint"><i class="bi bi-info-circle"></i> La suma de todos los beneficiarios debe ser 100%.</div>
-              }
             </div>
 
           </div>

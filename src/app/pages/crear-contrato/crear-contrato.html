@@ -670,10 +670,6 @@
                     <input type="date" formControlName="fechaNacimiento">
                   </div>
                   <div class="benef-field">
-                    <label>Teléfono(opcional)</label>
-                    <input formControlName="telefono" placeholder="10 dígitos" maxlength="10" inputmode="numeric">
-                  </div>
-                  <div class="benef-field">
                     <label>Parentesco *</label>
                     <select formControlName="parentescoId">
                       <option value="">— Seleccionar —</option>
@@ -681,12 +677,6 @@
                         <option [value]="p.id">{{ p.nombre }}</option>
                       }
                     </select>
-                  </div>
-                </div>
-                <div class="benef-row">
-                  <div class="benef-field">
-                    <label>Kilometros de Cobertura *</label>
-                    <input type="number" formControlName="porcentajeCobertura" min="1" max="100">
                   </div>
                 </div>
                 <button type="button" class="benef-remove" (click)="eliminarBeneficiario($index)">

@@ -69,10 +69,7 @@ export class BeneficiariosComponent implements OnInit {
     apPaterno:           ['', Validators.required],
     apMaterno:           [''],
     parentescoId:        [null as number | null, Validators.required],
-    fechaNacimiento:     [''],
-    telefono:            ['', Validators.pattern(/^\d{10}$/)],
-    correo:              ['', Validators.email],
-    porcentajeCobertura: [100 as number | null, [Validators.required, Validators.min(1), Validators.max(100)]]
+    fechaNacimiento:     ['']
   });
 
   readonly formEditar = this.fb.group({
@@ -321,7 +318,7 @@ export class BeneficiariosComponent implements OnInit {
       this.errorMsg.set(`El plan solo permite ${this.maxBeneficiarios()} beneficiario(s). Ha alcanzado el límite permitido.`);
       return;
     }
-    this.form.reset({ porcentajeCobertura: 100 });
+    this.form.reset();
     this.errorMsg.set('');
     this.mostrarModal.set(true);
   }
@@ -355,10 +352,8 @@ export class BeneficiariosComponent implements OnInit {
       apPaterno:           v.apPaterno!,
       apMaterno:           v.apMaterno        || undefined,
       fechaNacimiento:     v.fechaNacimiento  || undefined,
-      telefono:            v.telefono         || undefined,
-      correo:              v.correo           || undefined,
       parentescoId:        +v.parentescoId!,
-      porcentajeCobertura: +(v.porcentajeCobertura ?? 100)
+      porcentajeCobertura: 100
     };
     this.contratoService.agregarBeneficiario(this.contratoId, req).subscribe({
       next: (nuevo) => {

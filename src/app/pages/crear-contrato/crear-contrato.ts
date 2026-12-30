@@ -1327,9 +1327,7 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       apPaterno:           ['', Validators.required],
       apMaterno:           ['', Validators.required],
       fechaNacimiento:     ['', Validators.required],
-      telefono:            ['', Validators.pattern(/^\d{10}$/)],
-      parentescoId:        [null, Validators.required],
-      porcentajeCobertura: [100, [Validators.required, Validators.min(1), Validators.max(100)]]
+      parentescoId:        [null, Validators.required]
     }));
   }
 
@@ -1742,9 +1740,8 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
             apPaterno:           b.apPaterno,
             apMaterno:           b.apMaterno || undefined,
             fechaNacimiento:     b.fechaNacimiento || undefined,
-            telefono:            b.telefono || undefined,
             parentescoId:        +b.parentescoId,
-            porcentajeCobertura: +b.porcentajeCobertura
+            porcentajeCobertura: 100
           }).pipe(catchError(() => of(null)));
         });
         return forkJoin(reqs).pipe(
@@ -1796,12 +1793,6 @@ export class CrearContratoComponent implements OnInit, OnDestroy {
       const fechaNac = n('fechaNacimiento') as string | null;
       if (!fechaNac)                return `Beneficiario ${i + 1}: la fecha de nacimiento es requerida.`;
       if (!n('parentescoId'))       return `Beneficiario ${i + 1}: el parentesco es requerido.`;
-
-      // Validar teléfono: si se ingresó, debe tener exactamente 10 dígitos
-      const telefono = (n('telefono') as string | null)?.trim() ?? '';
-      if (telefono && !/^\d{10}$/.test(telefono)) {
-        return `Beneficiario ${i + 1}: el teléfono debe tener exactamente 10 dígitos.`;
-      }
 
       // Validación de edad para Hijo(a)
       const parentescoId = +n('parentescoId');
