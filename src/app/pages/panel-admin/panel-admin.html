@@ -281,9 +281,14 @@
         <button class="mod-tab" [class.activo]="vistaOperaciones() === 'eliminar'" (click)="vistaOperaciones.set('eliminar')">
           <i class="bi bi-trash"></i>Eliminar Contratos
         </button>
+        @if (auth.isAdmin()) {
+          <button class="mod-tab" [class.activo]="vistaOperaciones() === 'agentes'" (click)="cambiarVistaOperaciones('agentes')">
+            <i class="bi bi-person-x"></i>Agentes
+          </button>
+        }
       </div>
 
-      @if (errorClientes()) {
+      @if (errorClientes() && vistaOperaciones() !== 'agentes') {
         <div class="panel-error" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorClientes() }}</span>
           <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarClientes()">
@@ -292,34 +297,36 @@
         </div>
       }
 
-      @if (usuarioEliminadoMsg()) {
+      @if (usuarioEliminadoMsg() && vistaOperaciones() !== 'agentes') {
         <div class="alert alert-success py-2 px-3 mb-3" role="status" animate.enter="aviso-entrada" animate.leave="aviso-salida">
           <i class="bi bi-check-circle me-2"></i>{{ usuarioEliminadoMsg() }}
         </div>
       }
 
-      <!-- Barra de filtro + tamaño de página -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
-        <div style="position:relative;flex:1;min-width:220px;max-width:380px;">
-          <i class="bi bi-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gris-medio);font-size:0.88rem;"></i>
-          <input type="text" class="form-control" style="padding-left:34px;"
-                 placeholder="Buscar cliente por nombre o correo..."
-                 [ngModel]="filtroCliente()" (ngModelChange)="filtrarClientes($event)"/>
+      @if (vistaOperaciones() !== 'agentes') {
+        <!-- Barra de filtro + tamaño de página -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div style="position:relative;flex:1;min-width:220px;max-width:380px;">
+            <i class="bi bi-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gris-medio);font-size:0.88rem;"></i>
+            <input type="text" class="form-control" style="padding-left:34px;"
+                   placeholder="Buscar cliente por nombre o correo..."
+                   [ngModel]="filtroCliente()" (ngModelChange)="filtrarClientes($event)"/>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--gris-medio);">
+            Mostrar
+            <select class="form-select" style="width:auto;padding:6px 10px;font-size:0.82rem;"
+                    [ngModel]="pageSizeClientes()" (ngModelChange)="cambiarPageSizeClientes(+$event)">
+              <option [ngValue]="5">5</option>
+              <option [ngValue]="10">10</option>
+              <option [ngValue]="25">25</option>
+              <option [ngValue]="50">50</option>
+            </select>
+            registros
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--gris-medio);">
-          Mostrar
-          <select class="form-select" style="width:auto;padding:6px 10px;font-size:0.82rem;"
-                  [ngModel]="pageSizeClientes()" (ngModelChange)="cambiarPageSizeClientes(+$event)">
-            <option [ngValue]="5">5</option>
-            <option [ngValue]="10">10</option>
-            <option [ngValue]="25">25</option>
-            <option [ngValue]="50">50</option>
-          </select>
-          registros
-        </div>
-      </div>
+      }
 
-      @if (loadingClientes() && clientes().length === 0) {
+      @if (loadingClientes() && clientes().length === 0 && vistaOperaciones() !== 'agentes') {
         <div class="panel-loading"><span class="spinner-border spinner-border-sm me-2"></span>Cargando clientes...</div>
       } @else {
 
@@ -522,8 +529,55 @@
           </div>
         }
 
+        @if (vistaOperaciones() === 'agentes' && auth.isAdmin()) {
+          @if (agenteDadoDeBajaMsg()) {
+            <div class="alert alert-success py-2 px-3 mb-3" role="status">{{ agenteDadoDeBajaMsg() }}</div>
+          }
+          @if (errorAgentes()) {
+            <div class="panel-error" role="alert">
+              <span><i class="bi bi-exclamation-triangle me-2"></i>{{ errorAgentes() }}</span>
+              <button class="btn-sh-primary" style="padding:6px 16px;font-size:0.78rem;" (click)="cargarAgentes()">
+                <i class="bi bi-arrow-clockwise"></i>Reintentar
+              </button>
+            </div>
+          } @else if (loadingAgentes()) {
+            <div class="panel-loading"><span class="spinner-border spinner-border-sm me-2"></span>Cargando agentes...</div>
+          } @else {
+            <div class="info-card" style="padding:0;overflow:hidden;">
+              <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+                  <thead>
+                    <tr style="border-bottom:2px solid var(--gris-borde);background:var(--gris-fondo);">
+                      <th style="padding:12px;text-align:left;font-weight:700;font-size:0.74rem;text-transform:uppercase;color:var(--gris-medio);">Usuario</th>
+                      <th style="padding:12px;text-align:left;font-weight:700;font-size:0.74rem;text-transform:uppercase;color:var(--gris-medio);">Nombre</th>
+                      <th style="padding:12px;text-align:left;font-weight:700;font-size:0.74rem;text-transform:uppercase;color:var(--gris-medio);">Correo</th>
+                      <th style="padding:12px;text-align:center;font-weight:700;font-size:0.74rem;text-transform:uppercase;color:var(--gris-medio);">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (agente of agentes(); track agente.usuarioId) {
+                      <tr style="border-bottom:1px solid var(--gris-borde);">
+                        <td style="padding:12px;font-weight:600;">{{ agente.username }}</td>
+                        <td style="padding:12px;">{{ agente.nombre }}</td>
+                        <td style="padding:12px;">{{ agente.correo || '—' }}</td>
+                        <td style="padding:12px;text-align:center;">
+                          <button type="button" class="btn-sh-primary" style="padding:6px 14px;font-size:0.78rem;background:var(--rojo-suave);color:var(--rojo);border:1px solid var(--rojo);" (click)="abrirConfirmacionBajaAgente(agente)">
+                            <i class="bi bi-person-x"></i>Dar de baja
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4" style="padding:32px;text-align:center;color:var(--gris-medio);">No hay agentes activos.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        }
+
         <!-- Paginación -->
-        @if (clientes().length > 0) {
+        @if (clientes().length > 0 && vistaOperaciones() !== 'agentes') {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:0.8rem;color:var(--gris-medio);flex-wrap:wrap;gap:8px;">
             <span>Mostrando {{ clientesPaginados().length }} de {{ clientesFiltrados().length }} cliente(s)</span>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -906,6 +960,30 @@
       <button type="button" class="btn-sh-primary" style="background:var(--rojo);" (click)="confirmarEliminarUsuario()" [disabled]="eliminandoUsuario()">
         @if (eliminandoUsuario()) { <span class="spinner-border spinner-border-sm"></span> Eliminando... }
         @else { <i class="bi bi-trash"></i> Eliminar cliente }
+      </button>
+    </div>
+  </div>
+}
+
+@if (agenteBajaPendiente(); as agente) {
+  <div class="modal-backdrop-panel" (click)="cancelarBajaAgente()"></div>
+  <div class="modal-eliminar" role="dialog" aria-modal="true" aria-labelledby="baja-agente-titulo">
+    <div class="modal-eliminar-header">
+      <h3 id="baja-agente-titulo">Confirmar baja de agente</h3>
+      <button type="button" class="modal-cerrar-x" (click)="cancelarBajaAgente()" [disabled]="dandoDeBajaAgente()" aria-label="Cerrar">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    @if (errorBajaAgente()) {
+      <div class="panel-error" role="alert">{{ errorBajaAgente() }}</div>
+    }
+    <p>¿Deseas dar de baja al agente <strong>{{ agente.nombre }}</strong> ({{ agente.username }})?</p>
+    <p style="font-size:0.82rem;color:var(--gris-medio);">Se desactivará su acceso y se revocarán sus sesiones. Sus datos históricos se conservarán.</p>
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+      <button type="button" class="btn-sh-primary" style="background:var(--blanco);color:var(--gris-texto);border:1px solid var(--gris-borde);" (click)="cancelarBajaAgente()" [disabled]="dandoDeBajaAgente()">Cancelar</button>
+      <button type="button" class="btn-sh-primary" style="background:var(--rojo);" (click)="confirmarBajaAgente()" [disabled]="dandoDeBajaAgente()">
+        @if (dandoDeBajaAgente()) { <span class="spinner-border spinner-border-sm"></span> Procesando... }
+        @else { <i class="bi bi-person-x"></i>Confirmar baja }
       </button>
     </div>
   </div>

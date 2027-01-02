@@ -7,25 +7,31 @@ import { ContratoSeleccionService } from '../../core/services/contrato-seleccion
 import { PanelService } from '../../core/services/panel.service';
 import { TarifaService } from '../../core/services/tarifa.service';
 import { UsuarioService } from '../../core/services/usuario.service';
-import { ClienteResumen } from '../../core/models/panel.model';
+import { AgenteResumen, ClienteResumen } from '../../core/models/panel.model';
 import { PanelAdminComponent } from './panel-admin';
 
 describe('Panel administrativo: eliminar usuario', () => {
   const eliminar = vi.fn();
+  const bajaAgente = vi.fn();
   const cliente: ClienteResumen = {
     personaId: 12, usuarioId: 34, nombre: 'Cliente de prueba', correo: 'cliente@example.com',
     contratosActivos: 0, beneficiariosRegistrados: 0, beneficiariosPermitidos: 0, beneficiariosDisponibles: 0
+  };
+  const agente: AgenteResumen = {
+    usuarioId: 45, personaId: 46, username: 'agente.prueba',
+    nombre: 'Agente de prueba', correo: 'agente@example.com'
   };
 
   function crear(rol: 'ADMIN' | 'AGENTE' | 'CLIENTE', personaSesionId = 999) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [
       { provide: AuthService, useValue: {
+        isAdmin: () => rol === 'ADMIN',
         isAdminOrAgente: () => rol === 'ADMIN' || rol === 'AGENTE',
         currentUser: () => ({ personaId: personaSesionId })
       } },
-      { provide: PanelService, useValue: { clientes: () => of([cliente]) } },
-      { provide: UsuarioService, useValue: { eliminarCliente: eliminar } },
+      { provide: PanelService, useValue: { clientes: () => of([cliente]), agentes: () => of([agente]) } },
+      { provide: UsuarioService, useValue: { eliminarCliente: eliminar, darDeBajaAgente: bajaAgente } },
       { provide: TarifaService, useValue: {} },
       { provide: Router, useValue: {} },
       { provide: ContratoSeleccionService, useValue: {} }
@@ -35,7 +41,27 @@ describe('Panel administrativo: eliminar usuario', () => {
     return component;
   }
 
-  beforeEach(() => { eliminar.mockReset(); });
+  beforeEach(() => { eliminar.mockReset(); bajaAgente.mockReset(); });
+
+  it('solo permite a ADMIN cargar y dar de baja agentes tras confirmar', () => {
+    bajaAgente.mockReturnValue(of(undefined));
+    const admin = crear('ADMIN');
+    admin.cambiarVistaOperaciones('agentes');
+    expect(admin.agentes()).toEqual([agente]);
+    admin.abrirConfirmacionBajaAgente(agente);
+    expect(bajaAgente).not.toHaveBeenCalled();
+    admin.confirmarBajaAgente();
+    expect(bajaAgente).toHaveBeenCalledWith(45);
+    expect(admin.agentes()).toEqual([]);
+    expect(admin.agenteDadoDeBajaMsg()).toContain('Agente de prueba');
+
+    const agentUser = crear('AGENTE');
+    agentUser.cambiarVistaOperaciones('agentes');
+    agentUser.abrirConfirmacionBajaAgente(agente);
+    expect(agentUser.vistaOperaciones()).toBe('contrato');
+    expect(agentUser.agenteBajaPendiente()).toBeNull();
+    expect(bajaAgente).toHaveBeenCalledTimes(1);
+  });
 
   it('solo elimina después de confirmar y usa el id de persona', () => {
     eliminar.mockReturnValue(of(undefined));

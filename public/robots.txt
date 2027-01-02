@@ -8,4 +8,4 @@ Allow: /olvide-contrasena
 
 Disallow: /portal/
 
-Sitemap: https://provisionessantamartha-frontend.onrender.com/sitemap.xml
+Sitemap: https://sociedadhumanistasantamartha.com/PreviFam/sitemap.xml

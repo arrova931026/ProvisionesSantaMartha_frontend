@@ -8,7 +8,7 @@ import { PanelService } from '../../core/services/panel.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { TarifaService } from '../../core/services/tarifa.service';
 import { UsuarioSocio } from '../../core/models/usuario.model';
-import { PanelDashboard, PanelFinanzas, ClienteResumen } from '../../core/models/panel.model';
+import { AgenteResumen, PanelDashboard, PanelFinanzas, ClienteResumen } from '../../core/models/panel.model';
 import { CatalogoArticulo, PlanTarifaRequest, TarifaPlan, TipoPlan, MUTUALISTA_MASCOTAS_BASICO, MUTUALISTA_MASCOTAS_DEFAULTS, CONDICIONES_MUTUALISTA_MASCOTAS } from '../../core/models/tarifa.model';
 import { ContratoResponse } from '../../core/models/contrato.model';
 import { ContratoSeleccionService } from '../../core/services/contrato-seleccion.service';
@@ -58,7 +58,7 @@ export class PanelAdminComponent implements OnInit {
   private readonly busqueda$ = new Subject<string>();
 
   // ── Operaciones: sub-vistas ──────────────────────────────────────────────
-  readonly vistaOperaciones = signal<'contrato' | 'cobros' | 'beneficiarios' | 'eliminar'>('contrato');
+  readonly vistaOperaciones = signal<'contrato' | 'cobros' | 'beneficiarios' | 'eliminar' | 'agentes'>('contrato');
 
   // Clientes (tabla compartida por crear contrato / cobros / beneficiarios / eliminar)
   readonly clientes = signal<ClienteResumen[]>([]);
@@ -71,6 +71,14 @@ export class PanelAdminComponent implements OnInit {
   readonly eliminandoUsuario = signal(false);
   readonly errorEliminarUsuario = signal('');
   readonly usuarioEliminadoMsg = signal('');
+
+  readonly agentes = signal<AgenteResumen[]>([]);
+  readonly loadingAgentes = signal(false);
+  readonly errorAgentes = signal('');
+  readonly agenteBajaPendiente = signal<AgenteResumen | null>(null);
+  readonly dandoDeBajaAgente = signal(false);
+  readonly errorBajaAgente = signal('');
+  readonly agenteDadoDeBajaMsg = signal('');
 
   // Filtrado y paginación en memoria: no hay peticiones al backend por cada tecla.
   readonly clientesFiltrados = computed(() => {
@@ -236,6 +244,60 @@ export class PanelAdminComponent implements OnInit {
     if (tab === 'finanzas') this.cargarFinanzas();
     if (tab === 'operaciones') this.cargarClientes();
     if (tab === 'tarifas') this.cargarTarifas();
+  }
+
+  cambiarVistaOperaciones(vista: 'contrato' | 'cobros' | 'beneficiarios' | 'eliminar' | 'agentes') {
+    if (vista === 'agentes' && !this.auth.isAdmin()) return;
+    this.vistaOperaciones.set(vista);
+    if (vista === 'agentes') this.cargarAgentes();
+  }
+
+  cargarAgentes() {
+    if (!this.auth.isAdmin()) return;
+    this.loadingAgentes.set(true);
+    this.errorAgentes.set('');
+    this.panelService.agentes().subscribe({
+      next: data => {
+        this.agentes.set(data);
+        this.loadingAgentes.set(false);
+      },
+      error: () => {
+        this.errorAgentes.set('No se pudieron cargar los agentes.');
+        this.loadingAgentes.set(false);
+      }
+    });
+  }
+
+  abrirConfirmacionBajaAgente(agente: AgenteResumen) {
+    if (!this.auth.isAdmin() || this.dandoDeBajaAgente()) return;
+    this.errorBajaAgente.set('');
+    this.agenteDadoDeBajaMsg.set('');
+    this.agenteBajaPendiente.set(agente);
+  }
+
+  cancelarBajaAgente() {
+    if (this.dandoDeBajaAgente()) return;
+    this.agenteBajaPendiente.set(null);
+    this.errorBajaAgente.set('');
+  }
+
+  confirmarBajaAgente() {
+    const agente = this.agenteBajaPendiente();
+    if (!agente || !this.auth.isAdmin() || this.dandoDeBajaAgente()) return;
+    this.dandoDeBajaAgente.set(true);
+    this.errorBajaAgente.set('');
+    this.usuarioService.darDeBajaAgente(agente.usuarioId).subscribe({
+      next: () => {
+        this.dandoDeBajaAgente.set(false);
+        this.agenteBajaPendiente.set(null);
+        this.agentes.update(lista => lista.filter(actual => actual.usuarioId !== agente.usuarioId));
+        this.agenteDadoDeBajaMsg.set(`Se dio de baja al agente ${agente.nombre}; sus datos históricos se conservaron.`);
+      },
+      error: err => {
+        this.dandoDeBajaAgente.set(false);
+        this.errorBajaAgente.set(err?.error?.message ?? err?.error?.error ?? 'No se pudo dar de baja al agente.');
+      }
+    });
   }
 
   /** Regresa al inicio del portal (página padre). */

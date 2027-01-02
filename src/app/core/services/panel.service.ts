@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { PanelDashboard, PanelFinanzas, ClienteResumen } from '../models/panel.model';
+import { AgenteResumen, PanelDashboard, PanelFinanzas, ClienteResumen } from '../models/panel.model';
 import { ContratoResponse } from '../models/contrato.model';
 
 @Injectable({ providedIn: 'root' })
@@ -22,6 +22,10 @@ export class PanelService {
     return this.http.get<ClienteResumen[]>(`${this.base}/clientes`, {
       params: q ? { q } : {}
     });
+  }
+
+  agentes(): Observable<AgenteResumen[]> {
+    return this.http.get<AgenteResumen[]>(`${this.base}/agentes`);
   }
 
   contratosDeCliente(personaId: number): Observable<ContratoResponse[]> {

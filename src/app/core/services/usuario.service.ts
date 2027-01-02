@@ -25,4 +25,8 @@ export class UsuarioService {
   eliminarCliente(personaId: number) {
     return this.http.delete<void>(`${environment.apiUrl}/panel/clientes/${personaId}`);
   }
+
+  darDeBajaAgente(usuarioId: number) {
+    return this.http.delete<void>(`${environment.apiUrl}/panel/agentes/${usuarioId}`);
+  }
 }

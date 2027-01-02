@@ -29,3 +29,11 @@ export interface ClienteResumen {
   beneficiariosPermitidos: number;
   beneficiariosDisponibles: number;
 }
+
+export interface AgenteResumen {
+  usuarioId: number;
+  personaId: number;
+  username: string;
+  nombre: string;
+  correo: string | null;
+}
